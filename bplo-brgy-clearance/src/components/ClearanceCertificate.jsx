@@ -61,7 +61,7 @@ export default function ClearanceCertificate({ data }) {
         {/* Business Details Centered Stack */}
         <div className="text-center space-y-3.5 my-3">
           <div>
-            <p className="text-[22px] font-sans font-extrabold uppercase tracking-wide text-slate-900 leading-tight">
+            <p className="text-[25px] font-sans font-extrabold uppercase tracking-wide text-slate-900 leading-tight">
               {data.business_name || 'SAMPLE NAME'}
             </p>
             <p className="text-[11px] italic text-slate-700">(Business Name)</p>
@@ -75,7 +75,7 @@ export default function ClearanceCertificate({ data }) {
           </div>
 
           <div>
-            <p className="text-[19px] font-sans font-extrabold uppercase tracking-wide text-slate-900 leading-tight">
+            <p className="text-[20px] font-sans font-extrabold uppercase tracking-wide text-slate-900 leading-tight">
               {data.owner_name || 'SAMPLE OWNER'}
             </p>
             <p className="text-[11px] italic text-slate-700">(Business Owner)</p>
