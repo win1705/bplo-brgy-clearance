@@ -147,6 +147,8 @@ export default function App() {
 
     const fullAddress = `${form.business_address.trim()}, Brgy. ${form.barangay}, Angat, Bulacan`;
 
+  const fullAddress = `${form.business_address.trim()}, Brgy. ${form.barangay}, Angat, Bulacan`;
+
   const payload = {
   barangay: form.barangay,
   business_name: form.business_name.trim(),
