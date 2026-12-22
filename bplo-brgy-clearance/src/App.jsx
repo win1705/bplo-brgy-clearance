@@ -15,6 +15,7 @@ import {
   Pencil,
   Copy,
   X,
+  Download,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { BARANGAYS, PAPER_SIZES } from './config/barangays';
@@ -94,7 +95,7 @@ export default function App() {
       .from('clearance_logs')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(100);
+      .limit(1000);
 
     if (error) {
       setStatus({ type: 'error', message: `Failed to load logs: ${error.message}` });
@@ -123,6 +124,65 @@ export default function App() {
     setShowLogs(next);
     if (next) fetchLogs();
   };
+
+  const exportToCSV = (rows, label) => {
+  if (!rows || rows.length === 0) {
+    setStatus({ type: 'error', message: 'Walang records na ma-e-export.' });
+    return;
+  }
+
+  const headers = [
+    'Issued Date',
+    'Barangay',
+    'Business Name',
+    'Nature of Business',
+    'Owner Name',
+    'Business Address',
+    'Clearance Type',
+    'OR Number',
+    'OR Amount',
+    'CTC Number',
+    'Paper Size',
+  ];
+
+  const escapeCSV = (val) => {
+    const str = val == null ? '' : String(val);
+    return `"${str.replace(/"/g, '""')}"`;
+  };
+
+  const csvRows = [
+    headers.join(','),
+    ...rows.map((log) =>
+      [
+        log.issued_date,
+        log.barangay,
+        log.business_name,
+        log.nature_of_business,
+        log.owner_name,
+        log.business_address,
+        log.clearance_type,
+        log.or_number,
+        log.amount_paid != null ? Number(log.amount_paid).toFixed(2) : '',
+        log.ctc_number,
+        log.paper_size,
+      ]
+        .map(escapeCSV)
+        .join(',')
+    ),
+  ];
+
+  const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const dateTag = getToday();
+  link.href = url;
+  link.setAttribute('download', `BPLO_Clearance_Logs_${label}_${dateTag}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
 
   const handleSaveAndPrint = async (e) => {
     e.preventDefault();
@@ -319,6 +379,34 @@ export default function App() {
                   <RefreshCw className={`w-3.5 h-3.5 ${loadingLogs ? 'animate-spin' : ''}`} />
                   Refresh
                 </button>
+
+                                <button
+                  type="button"
+                  onClick={() =>
+                    exportToCSV(
+                      filteredLogs,
+                      filterBarangay === 'All'
+                        ? 'Filtered'
+                        : filterBarangay.replace(/\s+/g, '_')
+                    )
+                  }
+                  disabled={loadingLogs || filteredLogs.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {filterBarangay === 'All' ? 'Export View' : `Export ${filterBarangay}`}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => exportToCSV(logs, 'ALL')}
+                  disabled={loadingLogs || logs.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export All
+                </button>
+
               </div>
             </div>
 
