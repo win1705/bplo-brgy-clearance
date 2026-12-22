@@ -36,8 +36,8 @@ export default function ClearanceCertificate({ data }) {
           <img
             src={DEFAULT_MUNICIPAL_LOGO}
             alt="Bayan ng Angat Seal"
-            className="w-20 h-20 object-contain"
-          />
+            className="w-24 h-24 object-contain shrink-0"
+            />
 
           <div className="text-center px-4">
             <p className="text-xs uppercase tracking-widest text-slate-600">
@@ -57,9 +57,9 @@ export default function ClearanceCertificate({ data }) {
           <img
             src={barangayInfo.logo}
             alt={`Barangay ${data.barangay} Seal`}
-            className="w-20 h-20 object-contain"
-          />
-        </div>
+            className="w-24 h-24 object-contain shrink-0"
+            />
+         </div>
 
         {/* Title */}
         <div className="text-center mt-8 mb-6">
