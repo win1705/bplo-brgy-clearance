@@ -46,6 +46,7 @@ export default function App() {
   const [logs, setLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [filterBarangay, setFilterBarangay] = useState('All');
+  const [filterPeriod, setFilterPeriod] = useState('all'); // 'all' | 'day' | 'week' | 'month'
   const [searchQuery, setSearchQuery] = useState('');
 
   const previewContainerRef = useRef(null);
@@ -107,17 +108,40 @@ export default function App() {
 
   const filteredLogs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const todayStr = getToday(); // YYYY-MM-DD
+    const today = new Date(`${todayStr}T00:00:00`);
+    const currentMonth = todayStr.slice(0, 7); // YYYY-MM
+
+    // Simula ng linggo (Monday)
+    const dayOfWeek = today.getDay(); // 0 = Sun, 1 = Mon...
+    const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    const startOfWeek = new Date(today);
+    startOfWeek.setDate(today.getDate() - diffToMonday);
+    const startOfWeekStr = startOfWeek.toISOString().split('T')[0];
+
     return logs.filter((log) => {
       const matchesBarangay = filterBarangay === 'All' || log.barangay === filterBarangay;
+
+      const dateVal = log.issued_date || '';
+      let matchesPeriod = true;
+      if (filterPeriod === 'day') {
+        matchesPeriod = dateVal === todayStr;
+      } else if (filterPeriod === 'week') {
+        matchesPeriod = dateVal >= startOfWeekStr && dateVal <= todayStr;
+      } else if (filterPeriod === 'month') {
+        matchesPeriod = dateVal.startsWith(currentMonth);
+      }
+
       const matchesSearch =
         !q ||
         (log.business_name || '').toLowerCase().includes(q) ||
         (log.owner_name || '').toLowerCase().includes(q) ||
         (log.or_number || '').toLowerCase().includes(q) ||
         (log.ctc_number || '').toLowerCase().includes(q);
-      return matchesBarangay && matchesSearch;
+
+      return matchesBarangay && matchesPeriod && matchesSearch;
     });
-  }, [logs, filterBarangay, searchQuery]);
+  }, [logs, filterBarangay, filterPeriod, searchQuery]);
 
   const handleToggleLogs = () => {
     const next = !showLogs;
@@ -126,63 +150,62 @@ export default function App() {
   };
 
   const exportToCSV = (rows, label) => {
-  if (!rows || rows.length === 0) {
-    setStatus({ type: 'error', message: 'Walang records na ma-e-export.' });
-    return;
-  }
+    if (!rows || rows.length === 0) {
+      setStatus({ type: 'error', message: 'Walang records na ma-e-export.' });
+      return;
+    }
 
-  const headers = [
-    'Issued Date',
-    'Barangay',
-    'Business Name',
-    'Nature of Business',
-    'Owner Name',
-    'Business Address',
-    'Clearance Type',
-    'OR Number',
-    'OR Amount',
-    'CTC Number',
-    'Paper Size',
-  ];
+    const headers = [
+      'Issued Date',
+      'Barangay',
+      'Business Name',
+      'Nature of Business',
+      'Owner Name',
+      'Business Address',
+      'Clearance Type',
+      'OR Number',
+      'OR Amount',
+      'CTC Number',
+      'Paper Size',
+    ];
 
-  const escapeCSV = (val) => {
-    const str = val == null ? '' : String(val);
-    return `"${str.replace(/"/g, '""')}"`;
+    const escapeCSV = (val) => {
+      const str = val == null ? '' : String(val);
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+
+    const csvRows = [
+      headers.join(','),
+      ...rows.map((log) =>
+        [
+          log.issued_date,
+          log.barangay,
+          log.business_name,
+          log.nature_of_business,
+          log.owner_name,
+          log.business_address,
+          log.clearance_type,
+          log.or_number,
+          log.amount_paid != null ? Number(log.amount_paid).toFixed(2) : '',
+          log.ctc_number,
+          log.paper_size,
+        ]
+          .map(escapeCSV)
+          .join(',')
+      ),
+    ];
+
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateTag = getToday();
+    link.href = url;
+    link.setAttribute('download', `BPLO_Clearance_Logs_${label}_${dateTag}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
-
-  const csvRows = [
-    headers.join(','),
-    ...rows.map((log) =>
-      [
-        log.issued_date,
-        log.barangay,
-        log.business_name,
-        log.nature_of_business,
-        log.owner_name,
-        log.business_address,
-        log.clearance_type,
-        log.or_number,
-        log.amount_paid != null ? Number(log.amount_paid).toFixed(2) : '',
-        log.ctc_number,
-        log.paper_size,
-      ]
-        .map(escapeCSV)
-        .join(',')
-    ),
-  ];
-
-  const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  const dateTag = getToday();
-  link.href = url;
-  link.setAttribute('download', `BPLO_Clearance_Logs_${label}_${dateTag}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-};
-
 
   const handleSaveAndPrint = async (e) => {
     e.preventDefault();
@@ -204,7 +227,7 @@ export default function App() {
     setSaving(true);
     setStatus(null);
 
-        const fullAddress = form.business_address.trim()
+    const fullAddress = form.business_address.trim()
       ? `${form.business_address.trim()}, Brgy. ${form.barangay}, Angat, Bulacan`
       : `Brgy. ${form.barangay}, Angat, Bulacan`;
 
@@ -256,7 +279,7 @@ export default function App() {
 
   const loadRecordIntoForm = (log, asEdit = false) => {
     const rawAddress = (log.business_address || '').replace(
-      /,\s*Brgy\.\s*[^,]+,\s*Angat,\s*Bulacan$/i,
+      /,?\s*Brgy\.\s*[^,]+,\s*Angat,\s*Bulacan$/i,
       ''
     );
 
@@ -371,6 +394,17 @@ export default function App() {
                   ))}
                 </select>
 
+                <select
+                  value={filterPeriod}
+                  onChange={(e) => setFilterPeriod(e.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-slate-900 focus:outline-none"
+                >
+                  <option value="all">All Time</option>
+                  <option value="day">Today (Day)</option>
+                  <option value="week">This Week</option>
+                  <option value="month">This Month</option>
+                </select>
+
                 <button
                   type="button"
                   onClick={fetchLogs}
@@ -381,21 +415,26 @@ export default function App() {
                   Refresh
                 </button>
 
-                                <button
+                <button
                   type="button"
-                  onClick={() =>
-                    exportToCSV(
-                      filteredLogs,
-                      filterBarangay === 'All'
-                        ? 'Filtered'
-                        : filterBarangay.replace(/\s+/g, '_')
-                    )
-                  }
+                  onClick={() => {
+                    const brgyTag =
+                      filterBarangay === 'All' ? 'AllBrgy' : filterBarangay.replace(/\s+/g, '_');
+                    const periodTag =
+                      filterPeriod === 'day'
+                        ? 'Today'
+                        : filterPeriod === 'week'
+                        ? 'ThisWeek'
+                        : filterPeriod === 'month'
+                        ? 'ThisMonth'
+                        : 'AllTime';
+                    exportToCSV(filteredLogs, `${brgyTag}_${periodTag}`);
+                  }}
                   disabled={loadingLogs || filteredLogs.length === 0}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  {filterBarangay === 'All' ? 'Export View' : `Export ${filterBarangay}`}
+                  Export View
                 </button>
 
                 <button
@@ -407,7 +446,6 @@ export default function App() {
                   <Download className="w-3.5 h-3.5" />
                   Export All
                 </button>
-
               </div>
             </div>
 
@@ -612,7 +650,7 @@ export default function App() {
                       className={inputClass}
                     />
                   </div>
-                    <div>
+                  <div>
                     <label className={labelClass}>Business Address (Optional)</label>
                     <input
                       type="text"
@@ -626,7 +664,6 @@ export default function App() {
                       Auto-adds: <span className="font-medium">Brgy. {form.barangay}, Angat, Bulacan</span>
                     </p>
                   </div>
-
                 </div>
 
                 <div className="space-y-3">

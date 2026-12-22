@@ -46,7 +46,7 @@ export default function ClearanceCertificate({ data }) {
         className="absolute inset-0 w-full h-full object-fill pointer-events-none select-none"
       />
 
-            {/* Overlaid Certificate Text Content */}
+      {/* Overlaid Certificate Text Content */}
       <div className="relative z-10 h-full flex flex-col justify-start px-[11%] pt-[26%] pb-[13%] font-serif text-slate-900">
         {/* Title */}
         <div className="text-center mb-6">
@@ -61,7 +61,7 @@ export default function ClearanceCertificate({ data }) {
         {/* Business Details Centered Stack */}
         <div className="text-center space-y-3.5 my-3">
           <div>
-            <p className="text-[16px] font-sans font-extrabold uppercase tracking-wide text-slate-900">
+            <p className="text-[22px] font-sans font-extrabold uppercase tracking-wide text-slate-900 leading-tight">
               {data.business_name || 'SAMPLE NAME'}
             </p>
             <p className="text-[11px] italic text-slate-700">(Business Name)</p>
@@ -75,7 +75,7 @@ export default function ClearanceCertificate({ data }) {
           </div>
 
           <div>
-            <p className="text-[15px] font-sans font-extrabold uppercase tracking-wide text-slate-900">
+            <p className="text-[19px] font-sans font-extrabold uppercase tracking-wide text-slate-900 leading-tight">
               {data.owner_name || 'SAMPLE OWNER'}
             </p>
             <p className="text-[11px] italic text-slate-700">(Business Owner)</p>
@@ -89,8 +89,6 @@ export default function ClearanceCertificate({ data }) {
             </p>
             <p className="text-[11px] italic text-slate-700">(Business Address)</p>
           </div>
-
-
         </div>
 
         {/* Body Paragraphs */}
@@ -112,7 +110,7 @@ export default function ClearanceCertificate({ data }) {
           </p>
         </div>
 
-               {/* Bottom Left: Business Status + OR/CTC */}
+        {/* Bottom Left: Business Status + OR/CTC */}
         <div className="mt-8 text-[12.5px] leading-snug">
           <p className="font-semibold mb-1.5">Business Status</p>
           <div className="space-y-1 mb-3">
