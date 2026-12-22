@@ -138,25 +138,31 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
       {/* Top Bar */}
-      <header className="no-print sticky top-0 z-20 bg-slate-900 text-white border-b border-slate-800 px-6 py-3 flex items-center justify-between">
-        <div>
-          <h1 className="text-sm font-bold tracking-wide uppercase">
-            BPLO Angat — Barangay Business Clearance
-          </h1>
-          <p className="text-[11px] text-slate-400">
-            Certificate Generator &amp; Print Logger
-          </p>
-        </div>
+      <header className="print:hidden sticky top-0 z-20 bg-white border-b border-slate-200 shadow-sm">
+  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5">
+        <img src="/logos/angat-logo.png" alt="Bayan ng Angat" className="h-9 w-9 object-contain" />
+        <img src="/logos/bplo-logo.png" alt="BPLO Angat" className="h-9 w-9 object-contain" onError={(e) => (e.currentTarget.style.display = 'none')} />
+        <img src="/logos/bagong-pilipinas.png" alt="Bagong Pilipinas" className="h-9 w-9 object-contain" onError={(e) => (e.currentTarget.style.display = 'none')} />
+      </div>
+      <div className="leading-tight border-l border-slate-200 pl-3">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          Municipality of Angat, Bulacan
+        </p>
+        <h1 className="text-sm sm:text-base font-bold text-slate-900">
+          BPLO Barangay Business Clearance
+        </h1>
+      </div>
+    </div>
 
-        <button
-          type="button"
-          onClick={handleToggleLogs}
-          className="inline-flex items-center gap-2 rounded-md bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-medium transition"
-        >
-          {showLogs ? <FileText className="w-4 h-4" /> : <History className="w-4 h-4" />}
-          {showLogs ? 'Back to Form' : 'Recent Logs'}
-        </button>
-      </header>
+    <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+      Online Logging Active
+    </div>
+  </div>
+</header>
+
 
       <main className="max-w-[1600px] mx-auto p-4 lg:p-6">
         {showLogs ? (
