@@ -1,157 +1,161 @@
-import { getBarangayByName, DEFAULT_MUNICIPAL_LOGO, PAPER_SIZES } from '../config/barangays';
+import { getBarangayByName, PAPER_SIZES } from '../config/barangays';
+
+function getOrdinal(n) {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+function formatIssuedDate(dateStr) {
+  if (!dateStr) return '___ day of ____________';
+  const d = new Date(dateStr + 'T00:00:00');
+  const day = getOrdinal(d.getDate());
+  const month = d.toLocaleDateString('en-PH', { month: 'long' });
+  const year = d.getFullYear();
+  return `${day} day of ${month} ${year}`;
+}
 
 export default function ClearanceCertificate({ data }) {
   const barangayInfo = getBarangayByName(data.barangay);
   const paper = PAPER_SIZES.find((p) => p.id === data.paper_size) || PAPER_SIZES[0];
 
-  const formattedDate = data.issued_date
-    ? new Date(data.issued_date + 'T00:00:00').toLocaleDateString('en-PH', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      })
-    : '';
+  const type = (data.clearance_type || 'New').toLowerCase();
+  const isNew = type === 'new';
+  const isRenew = type === 'renewal' || type === 'renew';
+  const isClosure = type === 'closure';
+  const isTransfer = type === 'transfer';
+
+  const year = data.issued_date
+    ? new Date(data.issued_date + 'T00:00:00').getFullYear()
+    : 2026;
 
   return (
     <div
-      className="print-area relative mx-auto bg-white text-slate-900 shadow-lg border border-slate-200 flex flex-col justify-between p-10 md:p-12"
+      className="print-area relative mx-auto bg-white text-slate-900 shadow-lg overflow-hidden"
       style={{
         width: paper.width,
-        minHeight: paper.height,
+        height: paper.height,
+        maxHeight: paper.height,
         boxSizing: 'border-box',
       }}
     >
-      {/* Subtle Watermark */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.04]">
-        <img
-          src={barangayInfo.logo}
-          alt=""
-          className="w-96 h-96 object-contain"
-        />
-      </div>
+      {/* Full-Bleed Embedded Barangay Template JPG */}
+      <img
+        src={barangayInfo.template}
+        alt={`Barangay ${data.barangay} Letterhead`}
+        className="absolute inset-0 w-full h-full object-fill pointer-events-none select-none"
+      />
 
-      {/* Header */}
-      <div className="relative z-10">
-        <div className="flex items-center justify-between border-b-2 border-slate-800 pb-4">
-          <img
-            src={DEFAULT_MUNICIPAL_LOGO}
-            alt="Bayan ng Angat Seal"
-            className="w-24 h-24 object-contain shrink-0"
-            />
-
-          <div className="text-center px-4">
-            <p className="text-xs uppercase tracking-widest text-slate-600">
-              Republic of the Philippines
-            </p>
-            <p className="text-xs uppercase tracking-wider text-slate-600">
-              Province of Bulacan • Municipality of Angat
-            </p>
-            <h1 className="text-lg font-bold uppercase tracking-wide text-slate-900 mt-1">
-              Barangay {data.barangay || '__________'}
-            </h1>
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-900 mt-0.5">
-              Office of the Punong Barangay
-            </p>
-          </div>
-
-          <img
-            src={barangayInfo.logo}
-            alt={`Barangay ${data.barangay} Seal`}
-            className="w-24 h-24 object-contain shrink-0"
-            />
-         </div>
-
+            {/* Overlaid Certificate Text Content */}
+      <div className="relative z-10 h-full flex flex-col justify-start px-[11%] pt-[26%] pb-[13%] font-serif text-slate-900">
         {/* Title */}
-        <div className="text-center mt-8 mb-6">
-          <h2 className="text-2xl font-extrabold uppercase tracking-[0.15em] text-slate-900 underline underline-offset-8 decoration-2">
+        <div className="text-center mb-6">
+          <h2 className="text-[26px] font-sans font-black uppercase tracking-[0.04em] text-slate-900 leading-tight">
             Barangay Business Clearance
           </h2>
-          {data.control_no && (
-            <p className="text-xs text-slate-600 mt-3 font-mono">
-              Control No.: <span className="font-semibold text-slate-900">{data.control_no}</span>
-            </p>
-          )}
-        </div>
-
-        {/* Body */}
-        <div className="space-y-5 text-[15px] leading-relaxed text-justify mt-6">
-          <p className="font-semibold uppercase tracking-wide">
-            To Whom It May Concern:
-          </p>
-
-          <p className="indent-10">
-            This is to certify that{' '}
-            <span className="font-bold uppercase border-b border-slate-400 px-1">
-              {data.business_name || '____________________'}
-            </span>
-            , owned and operated by{' '}
-            <span className="font-bold uppercase border-b border-slate-400 px-1">
-              {data.owner_name || '____________________'}
-            </span>
-            , with business address at{' '}
-            <span className="font-semibold border-b border-slate-400 px-1">
-              {data.business_address || `Barangay ${data.barangay || '____'}, Angat, Bulacan`}
-            </span>
-            , engaged in{' '}
-            <span className="font-semibold border-b border-slate-400 px-1">
-              {data.nature_of_business || '____________________'}
-            </span>
-            , has complied with the requirements for{' '}
-            <span className="font-bold uppercase">{data.clearance_type || 'RENEWAL'}</span>{' '}
-            of Barangay Business Clearance.
-          </p>
-
-          <p className="indent-10">
-            This clearance is issued upon the request of the above-named applicant for{' '}
-            <span className="font-semibold">Business Permit / Licensing</span> purposes with
-            the Business Permit and Licensing Office (BPLO) of the Municipality of Angat,
-            Bulacan, and is valid unless revoked for valid cause.
-          </p>
-
-          <p className="indent-10">
-            Issued this{' '}
-            <span className="font-semibold">{formattedDate || '__________'}</span> at
-            Barangay {data.barangay || '__________'}, Angat, Bulacan.
+          <p className="text-[12px] font-sans font-bold uppercase tracking-[0.12em] text-slate-800 mt-1.5">
+            Is Hereby Granted To:
           </p>
         </div>
 
-        {/* Payment Details */}
-        {(data.or_number || data.amount_paid) && (
-          <div className="mt-8 w-64 border border-slate-300 rounded p-3 text-xs space-y-1 bg-slate-50/60">
-            <p className="flex justify-between">
-              <span className="text-slate-600">O.R. Number:</span>
-              <span className="font-mono font-semibold">{data.or_number || '—'}</span>
+        {/* Business Details Centered Stack */}
+        <div className="text-center space-y-3.5 my-3">
+          <div>
+            <p className="text-[16px] font-sans font-extrabold uppercase tracking-wide text-slate-900">
+              {data.business_name || 'SAMPLE NAME'}
             </p>
-            <p className="flex justify-between">
-              <span className="text-slate-600">Amount Paid:</span>
-              <span className="font-semibold">
-                {data.amount_paid ? `₱ ${Number(data.amount_paid).toFixed(2)}` : '—'}
+            <p className="text-[11px] italic text-slate-700">(Business Name)</p>
+          </div>
+
+          <div>
+            <p className="text-[15px] font-sans font-extrabold uppercase tracking-wide text-slate-900">
+              {data.nature_of_business || 'SAMPLE NATURE'}
+            </p>
+            <p className="text-[11px] italic text-slate-700">(Nature of Business)</p>
+          </div>
+
+          <div>
+            <p className="text-[15px] font-sans font-extrabold uppercase tracking-wide text-slate-900">
+              {data.owner_name || 'SAMPLE OWNER'}
+            </p>
+            <p className="text-[11px] italic text-slate-700">(Business Owner)</p>
+          </div>
+
+          <div>
+            <p className="text-[14px] font-sans font-bold uppercase tracking-wide text-slate-900">
+              {data.business_address || `Barangay ${data.barangay}, Angat, Bulacan`}
+            </p>
+            <p className="text-[11px] italic text-slate-700">(Business Address)</p>
+          </div>
+        </div>
+
+        {/* Body Paragraphs */}
+        <div className="space-y-3.5 text-[13px] leading-[1.55] text-justify mt-7">
+          <p>
+            The proposed business establishment to be located within this Barangay, which is applying for a Barangay Business Clearance for the purpose of securing the corresponding Mayor&apos;s Permit, has been found to be in compliance with the applicable Barangay ordinances, rules, and regulations currently in force.
+          </p>
+
+          <p>
+            In view of the foregoing, the undersigned hereby interposes no objection to the issuance of the corresponding Mayor&apos;s Permit being applied for.
+          </p>
+
+          <p>
+            This clearance shall be valid until <strong className="font-bold">December 31, {year}</strong>, unless sooner suspended, cancelled, or revoked for violation of any applicable law, ordinance, rule, or regulation.
+          </p>
+
+          <p className="pt-1">
+            Issued this <strong className="font-bold">{formatIssuedDate(data.issued_date)}</strong> at Municipality of Angat, Province of Bulacan.
+          </p>
+        </div>
+
+               {/* Bottom Left: Business Status + OR/CTC */}
+        <div className="mt-8 text-[12.5px] leading-snug">
+          <p className="font-semibold mb-1.5">Business Status</p>
+          <div className="space-y-1 mb-3">
+            <label className="flex items-center gap-1.5 font-sans font-bold text-[11.5px] tracking-wide">
+              <span className="inline-flex items-center justify-center w-3.5 h-3.5 border-[1.5px] border-slate-900 text-[10px] leading-none">
+                {isNew ? '✓' : ''}
               </span>
+              NEW
+            </label>
+            <label className="flex items-center gap-1.5 font-sans font-bold text-[11.5px] tracking-wide">
+              <span className="inline-flex items-center justify-center w-3.5 h-3.5 border-[1.5px] border-slate-900 text-[10px] leading-none">
+                {isRenew ? '✓' : ''}
+              </span>
+              RENEW
+            </label>
+
+            {isClosure && (
+              <label className="flex items-center gap-1.5 font-sans font-bold text-[11.5px] tracking-wide">
+                <span className="inline-flex items-center justify-center w-3.5 h-3.5 border-[1.5px] border-slate-900 text-[10px] leading-none">
+                  ✓
+                </span>
+                CLOSURE
+              </label>
+            )}
+
+            {isTransfer && (
+              <label className="flex items-center gap-1.5 font-sans font-bold text-[11.5px] tracking-wide">
+                <span className="inline-flex items-center justify-center w-3.5 h-3.5 border-[1.5px] border-slate-900 text-[10px] leading-none">
+                  ✓
+                </span>
+                TRANSFER
+              </label>
+            )}
+          </div>
+
+          <div className="space-y-0.5 font-serif text-[12.5px]">
+            <p>
+              <strong>OR Number:</strong> {data.or_number || '__________'}
             </p>
-            <p className="flex justify-between">
-              <span className="text-slate-600">Issued Date:</span>
-              <span className="font-semibold">{formattedDate || '—'}</span>
+            <p>
+              <strong>OR Amount:</strong>{' '}
+              {data.amount_paid ? Number(data.amount_paid).toFixed(2) : '__________'}
+            </p>
+            <p>
+              <strong>CTC Number:</strong> {data.ctc_number || '__________'}
             </p>
           </div>
-        )}
-      </div>
-
-      {/* Signatory Footer */}
-      <div className="relative z-10 mt-14 flex items-end justify-between">
-        <div className="text-xs text-slate-500">
-          <p>Not valid without official seal.</p>
-          {data.remarks && (
-            <p className="mt-1 text-slate-600">Remarks: {data.remarks}</p>
-          )}
-        </div>
-
-        <div className="text-center w-64">
-          <div className="border-b border-slate-900 pb-1 font-bold uppercase text-sm">
-            {data.issued_by || 'PUNONG BARANGAY'}
-          </div>
-          <p className="text-xs uppercase tracking-wider text-slate-600 mt-1">
-            Punong Barangay / Authorized Signatory
-          </p>
         </div>
       </div>
     </div>
