@@ -14,7 +14,13 @@ export const BARANGAYS = [
   { id: 'marungko', name: 'Marungko', captain: 'HON. DORIS DG. RAMOS', template: '/templates/marungko.jpg' },
   { id: 'niugan', name: 'Niugan', captain: 'HON. ROBERTO L. MAXIMO', template: '/templates/niugan.jpg' },
   { id: 'paltok', name: 'Paltok', captain: 'HON. VILLAMOR R. LAZARO JR.', template: '/templates/paltok.jpg' },
-  // I-add mo lang dito ang remaining 7 barangays kapag na-upload mo na sa public/templates/
+  { id: 'pulong-yantok', name: 'Pulong Yantok', captain: 'HON. RENATO C. SAN PEDRO', template: '/templates/pulong-yantok.jpg' },
+  { id: 'san-roque', name: 'San Roque', captain: 'HON. NERIO S. VALDESCO', template: '/templates/san-roque.jpg' },
+  { id: 'sta-cruz', name: 'Sta. Cruz', captain: 'HON. MILLE DV. CRUZ', template: '/templates/sta-cruz.jpg' },
+  { id: 'sta-lucia', name: 'Sta. Lucia', captain: 'HON. ALEXANDER M. TIGAS', template: '/templates/sta-lucia.jpg' },
+  { id: 'sto-cristo', name: 'Santo Cristo', captain: 'HON. ERNESTO B. SARMIENTO', template: '/templates/sto-cristo.jpg' },
+  { id: 'sulucan', name: 'Sulucan', captain: 'HON. RICHARD C. CRUZ', template: '/templates/sulucan.jpg' },
+  { id: 'taboc', name: 'Taboc', captain: 'HON. EDSEL R. LOPEZ', template: '/templates/taboc.jpg' },
 ];
 
 export function getBarangayByName(name) {
