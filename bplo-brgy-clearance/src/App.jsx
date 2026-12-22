@@ -192,7 +192,6 @@ export default function App() {
       !form.business_name.trim() ||
       !form.nature_of_business.trim() ||
       !form.owner_name.trim() ||
-      !form.business_address.trim() ||
       !form.or_number.trim() ||
       form.amount_paid === '' ||
       !form.ctc_number.trim() ||
@@ -205,7 +204,9 @@ export default function App() {
     setSaving(true);
     setStatus(null);
 
-    const fullAddress = `${form.business_address.trim()}, Brgy. ${form.barangay}, Angat, Bulacan`;
+        const fullAddress = form.business_address.trim()
+      ? `${form.business_address.trim()}, Brgy. ${form.barangay}, Angat, Bulacan`
+      : `Brgy. ${form.barangay}, Angat, Bulacan`;
 
     const payload = {
       barangay: form.barangay,
@@ -611,21 +612,21 @@ export default function App() {
                       className={inputClass}
                     />
                   </div>
-                  <div>
-                    <label className={labelClass}>Business Address *</label>
+                    <div>
+                    <label className={labelClass}>Business Address (Optional)</label>
                     <input
                       type="text"
                       name="business_address"
-                      required
                       value={form.business_address}
                       onChange={handleChange}
                       placeholder="e.g. Purok 2 / Sitio / St. No."
                       className={inputClass}
                     />
                     <p className="text-[10px] text-slate-500 mt-1">
-                      Auto-adds: <span className="font-medium">, Brgy. {form.barangay}, Angat, Bulacan</span>
+                      Auto-adds: <span className="font-medium">Brgy. {form.barangay}, Angat, Bulacan</span>
                     </p>
                   </div>
+
                 </div>
 
                 <div className="space-y-3">
