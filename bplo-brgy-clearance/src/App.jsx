@@ -220,11 +220,11 @@ export default function App() {
             )}
           </div>
         ) : (
-          <div className="flex flex-col xl:flex-row gap-6 items-start">
+          <div className="flex flex-col lg:flex-row gap-6 items-start">
             {/* Left Panel: Form */}
             <form
               onSubmit={handleSaveAndPrint}
-              className="no-print w-full xl:w-[400px] shrink-0 bg-white rounded-lg border border-slate-200 shadow-sm p-5 space-y-4"
+              className="no-print w-full lg:w-[360px] shrink-0 bg-white rounded-lg border border-slate-200 shadow-sm p-5 space-y-4"
             >
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h2 className="text-sm font-semibold">Clearance Details</h2>
