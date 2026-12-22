@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Printer,
   RotateCcw,
@@ -19,6 +19,23 @@ import ClearanceCertificate from './components/ClearanceCertificate';
 
 const getToday = () => new Date().toISOString().split('T')[0];
 
+const CAPTAIN_OVERRIDES_KEY = 'bplo_brgy_captain_overrides';
+
+const loadCaptainOverrides = () => {
+  try {
+    return JSON.parse(localStorage.getItem(CAPTAIN_OVERRIDES_KEY) || '{}');
+  } catch {
+    return {};
+  }
+};
+
+const getCaptainFromSource = (barangayName, overrides) => {
+  if (overrides[barangayName] !== undefined) {
+    return overrides[barangayName];
+  }
+  return BARANGAYS.find((b) => b.name === barangayName)?.captain || '';
+};
+
 const INITIAL_FORM = {
   control_no: '',
   barangay: 'Banaban',
@@ -29,19 +46,28 @@ const INITIAL_FORM = {
   clearance_type: 'Renewal',
   paper_size: 'A4',
   or_number: '',
-  amount_paid: '',
   issued_date: getToday(),
   issued_by: '',
   remarks: '',
 };
 
 export default function App() {
-  const [form, setForm] = useState(INITIAL_FORM);
+  const [captainOverrides, setCaptainOverrides] = useState(loadCaptainOverrides);
+  const [form, setForm] = useState(() => {
+    const initialOverrides = loadCaptainOverrides();
+    return {
+      ...INITIAL_FORM,
+      issued_by: getCaptainFromSource(INITIAL_FORM.barangay, initialOverrides),
+    };
+  });
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState(null); // { type: 'success' | 'error', message: string }
   const [showLogs, setShowLogs] = useState(false);
   const [logs, setLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
+
+  const previewContainerRef = useRef(null);
+  const [previewScale, setPreviewScale] = useState(1);
 
   const selectedPaper = PAPER_SIZES.find((p) => p.id === form.paper_size) || PAPER_SIZES[0];
 
@@ -57,9 +83,48 @@ export default function App() {
     styleEl.textContent = `@media print { @page { size: ${selectedPaper.cssSize}; margin: 0; } }`;
   }, [selectedPaper.cssSize]);
 
+  // Auto-scale certificate preview so it fits without clipping on smaller screens
+  useEffect(() => {
+    const el = previewContainerRef.current;
+    if (!el) return;
+
+    const updateScale = () => {
+      const certWidthPx = selectedPaper.id === 'A4' ? 794 : 816; // 210mm or 8.5in at 96dpi
+      const available = el.clientWidth - 32; // padding allowance
+      const nextScale = available < certWidthPx ? Math.max(0.45, available / certWidthPx) : 1;
+      setPreviewScale(nextScale);
+    };
+
+    updateScale();
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [selectedPaper.id, showLogs]);
+
+  const getDefaultCaptain = (barangayName) =>
+    getCaptainFromSource(barangayName, captainOverrides);
+
+  const handleSaveDefaultCaptain = () => {
+    const updated = { ...captainOverrides, [form.barangay]: form.issued_by.trim() };
+    setCaptainOverrides(updated);
+    localStorage.setItem(CAPTAIN_OVERRIDES_KEY, JSON.stringify(updated));
+    setStatus({
+      type: 'success',
+      message: `Default Punong Barangay for Brgy. ${form.barangay} updated.`,
+    });
+  };
+
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    if (name === 'barangay') {
+      setForm((prev) => ({
+        ...prev,
+        barangay: value,
+        issued_by: getDefaultCaptain(value),
+      }));
+    } else {
+      setForm((prev) => ({ ...prev, [name]: value }));
+    }
     if (status) setStatus(null);
   };
 
@@ -105,7 +170,6 @@ export default function App() {
       clearance_type: form.clearance_type,
       paper_size: form.paper_size,
       or_number: form.or_number.trim() || null,
-      amount_paid: form.amount_paid ? Number(form.amount_paid) : null,
       issued_date: form.issued_date || getToday(),
       issued_by: form.issued_by.trim() || null,
       remarks: form.remarks.trim() || null,
@@ -124,14 +188,18 @@ export default function App() {
   };
 
   const handleReset = () => {
-    setForm(INITIAL_FORM);
+    setForm({
+      ...INITIAL_FORM,
+      issued_by: getDefaultCaptain(INITIAL_FORM.barangay),
+    });
     setStatus(null);
   };
 
   const handleLoadFromLog = (log) => {
+    const barangay = log.barangay || 'Banaban';
     setForm({
       control_no: log.control_no || '',
-      barangay: log.barangay || 'Banaban',
+      barangay,
       business_name: log.business_name || '',
       owner_name: log.owner_name || '',
       business_address: log.business_address || '',
@@ -139,9 +207,8 @@ export default function App() {
       clearance_type: log.clearance_type || 'Renewal',
       paper_size: log.paper_size || 'A4',
       or_number: log.or_number || '',
-      amount_paid: log.amount_paid ?? '',
       issued_date: log.issued_date || getToday(),
-      issued_by: log.issued_by || '',
+      issued_by: log.issued_by || getDefaultCaptain(barangay),
       remarks: log.remarks || '',
     });
     setShowLogs(false);
@@ -318,7 +385,7 @@ export default function App() {
             {/* Left Panel: Formal Form */}
             <form
               onSubmit={handleSaveAndPrint}
-              className="no-print print:hidden w-full lg:w-[390px] shrink-0 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+              className="no-print print:hidden w-full lg:w-[340px] xl:w-[360px] shrink-0 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
             >
               {/* Form Header */}
               <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
@@ -493,11 +560,11 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Section 3: Payment & Issuance */}
+                {/* Section 3: Issuance */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-1.5">
                     <Receipt className="w-3.5 h-3.5" />
-                    Payment &amp; Issuance
+                    Issuance Details
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
@@ -514,22 +581,6 @@ export default function App() {
                     </div>
 
                     <div>
-                      <label className={labelClass}>Amount Paid (₱)</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        name="amount_paid"
-                        value={form.amount_paid}
-                        onChange={handleChange}
-                        placeholder="0.00"
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
                       <label className={labelClass}>Issued Date</label>
                       <input
                         type="date"
@@ -539,18 +590,29 @@ export default function App() {
                         className={inputClass}
                       />
                     </div>
+                  </div>
 
-                    <div>
-                      <label className={labelClass}>Punong Barangay</label>
-                      <input
-                        type="text"
-                        name="issued_by"
-                        value={form.issued_by}
-                        onChange={handleChange}
-                        placeholder="Signatory name"
-                        className={inputClass}
-                      />
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-slate-700">
+                        Punong Barangay
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleSaveDefaultCaptain}
+                        className="text-[11px] font-semibold text-blue-700 hover:underline cursor-pointer"
+                      >
+                        Save as default
+                      </button>
                     </div>
+                    <input
+                      type="text"
+                      name="issued_by"
+                      value={form.issued_by}
+                      onChange={handleChange}
+                      placeholder="Signatory name"
+                      className={inputClass}
+                    />
                   </div>
 
                   <div>
@@ -616,8 +678,20 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="bg-slate-200/70 border border-slate-300/80 rounded-xl p-4 sm:p-6 overflow-x-auto print:bg-transparent print:border-0 print:p-0 print:overflow-visible">
-                <ClearanceCertificate data={form} />
+              <div
+                ref={previewContainerRef}
+                className="bg-slate-200/70 border border-slate-300/80 rounded-xl p-4 overflow-hidden flex justify-center print:bg-transparent print:border-0 print:p-0 print:overflow-visible print:block"
+              >
+                <div
+                  style={{
+                    transform: `scale(${previewScale})`,
+                    transformOrigin: 'top center',
+                    width: selectedPaper.id === 'A4' ? '210mm' : '8.5in',
+                  }}
+                  className="shrink-0 print:!transform-none print:!w-auto"
+                >
+                  <ClearanceCertificate data={form} />
+                </div>
               </div>
 
               <p className="no-print print:hidden mt-2 text-[11px] text-slate-500 text-center">
