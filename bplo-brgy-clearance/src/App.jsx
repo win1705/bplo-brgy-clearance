@@ -147,22 +147,19 @@ export default function App() {
 
     const fullAddress = `${form.business_address.trim()}, Brgy. ${form.barangay}, Angat, Bulacan`;
 
-  const fullAddress = `${form.business_address.trim()}, Brgy. ${form.barangay}, Angat, Bulacan`;
-
-  const payload = {
-  barangay: form.barangay,
-  business_name: form.business_name.trim(),
-  owner_name: form.owner_name.trim(),
-  business_address: fullAddress,
-  nature_of_business: form.nature_of_business.trim(),
-  clearance_type: form.clearance_type,
-  paper_size: form.paper_size,
-  or_number: form.or_number.trim(),
-  amount_paid: Number(form.amount_paid),
-  ctc_number: form.ctc_number.trim(),
-  issued_date: form.issued_date,
-};
-
+    const payload = {
+      barangay: form.barangay,
+      business_name: form.business_name.trim(),
+      owner_name: form.owner_name.trim(),
+      business_address: fullAddress,
+      nature_of_business: form.nature_of_business.trim(),
+      clearance_type: form.clearance_type,
+      paper_size: form.paper_size,
+      or_number: form.or_number.trim(),
+      amount_paid: Number(form.amount_paid),
+      ctc_number: form.ctc_number.trim(),
+      issued_date: form.issued_date,
+    };
 
     let error;
     if (editingId) {
@@ -197,11 +194,16 @@ export default function App() {
   };
 
   const loadRecordIntoForm = (log, asEdit = false) => {
+    const rawAddress = (log.business_address || '').replace(
+      /,\s*Brgy\.\s*[^,]+,\s*Angat,\s*Bulacan$/i,
+      ''
+    );
+
     setForm({
       barangay: log.barangay || 'Banaban',
       business_name: log.business_name || '',
       owner_name: log.owner_name || '',
-      business_address: log.business_address || '',
+      business_address: rawAddress,
       nature_of_business: log.nature_of_business || '',
       clearance_type: log.clearance_type || 'New',
       paper_size: log.paper_size || 'A4',
@@ -532,6 +534,9 @@ export default function App() {
                       placeholder="e.g. Purok 2 / Sitio / St. No."
                       className={inputClass}
                     />
+                    <p className="text-[10px] text-slate-500 mt-1">
+                      Auto-adds: <span className="font-medium">, Brgy. {form.barangay}, Angat, Bulacan</span>
+                    </p>
                   </div>
                 </div>
 

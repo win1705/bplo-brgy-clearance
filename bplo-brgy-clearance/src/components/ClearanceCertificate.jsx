@@ -83,10 +83,13 @@ export default function ClearanceCertificate({ data }) {
 
           <div>
             <p className="text-[14px] font-sans font-bold uppercase tracking-wide text-slate-900">
-              {data.business_address || `Barangay ${data.barangay}, Angat, Bulacan`}
+              {data.business_address?.trim()
+                ? `${data.business_address.trim()}, Brgy. ${data.barangay}, Angat, Bulacan`
+                : `Barangay ${data.barangay}, Angat, Bulacan`}
             </p>
             <p className="text-[11px] italic text-slate-700">(Business Address)</p>
-          </div>
+</div>
+
         </div>
 
         {/* Body Paragraphs */}
