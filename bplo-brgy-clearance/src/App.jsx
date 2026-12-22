@@ -126,27 +126,41 @@ export default function App() {
 
   const handleSaveAndPrint = async (e) => {
     e.preventDefault();
-    if (!form.business_name.trim() || !form.owner_name.trim()) {
-      setStatus({ type: 'error', message: 'Business Name and Owner Name are required.' });
+    if (
+      !form.barangay ||
+      !form.clearance_type ||
+      !form.business_name.trim() ||
+      !form.nature_of_business.trim() ||
+      !form.owner_name.trim() ||
+      !form.business_address.trim() ||
+      !form.or_number.trim() ||
+      form.amount_paid === '' ||
+      !form.ctc_number.trim() ||
+      !form.issued_date
+    ) {
+      setStatus({ type: 'error', message: 'Please fill in all required fields.' });
       return;
     }
 
     setSaving(true);
     setStatus(null);
 
-    const payload = {
-      barangay: form.barangay,
-      business_name: form.business_name.trim(),
-      owner_name: form.owner_name.trim(),
-      business_address: form.business_address.trim() || null,
-      nature_of_business: form.nature_of_business.trim() || null,
-      clearance_type: form.clearance_type,
-      paper_size: form.paper_size,
-      or_number: form.or_number.trim() || null,
-      amount_paid: form.amount_paid !== '' ? Number(form.amount_paid) : null,
-      ctc_number: form.ctc_number.trim() || null,
-      issued_date: form.issued_date || getToday(),
-    };
+    const fullAddress = `${form.business_address.trim()}, Brgy. ${form.barangay}, Angat, Bulacan`;
+
+  const payload = {
+  barangay: form.barangay,
+  business_name: form.business_name.trim(),
+  owner_name: form.owner_name.trim(),
+  business_address: fullAddress,
+  nature_of_business: form.nature_of_business.trim(),
+  clearance_type: form.clearance_type,
+  paper_size: form.paper_size,
+  or_number: form.or_number.trim(),
+  amount_paid: Number(form.amount_paid),
+  ctc_number: form.ctc_number.trim(),
+  issued_date: form.issued_date,
+};
+
 
     let error;
     if (editingId) {
@@ -431,7 +445,13 @@ export default function App() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className={labelClass}>Barangay *</label>
-                      <select name="barangay" value={form.barangay} onChange={handleChange} className={inputClass}>
+                      <select
+                        name="barangay"
+                        required
+                        value={form.barangay}
+                        onChange={handleChange}
+                        className={inputClass}
+                      >
                         {BARANGAYS.map((b) => (
                           <option key={b.id} value={b.name}>
                             {b.name}
@@ -440,14 +460,19 @@ export default function App() {
                       </select>
                     </div>
                     <div>
-                      <label className={labelClass}>Business Status</label>
-                      <select name="clearance_type" value={form.clearance_type} onChange={handleChange} className={inputClass}>
+                      <label className={labelClass}>Business Status *</label>
+                      <select
+                        name="clearance_type"
+                        required
+                        value={form.clearance_type}
+                        onChange={handleChange}
+                        className={inputClass}
+                      >
                         <option value="New">NEW</option>
                         <option value="Renewal">RENEW</option>
                         <option value="Closure">CLOSURE</option>
                         <option value="Transfer">TRANSFER</option>
                       </select>
-
                     </div>
                   </div>
                 </div>
@@ -460,19 +485,51 @@ export default function App() {
 
                   <div>
                     <label className={labelClass}>Business Name *</label>
-                    <input type="text" name="business_name" required value={form.business_name} onChange={handleChange} placeholder="Enter business name" className={inputClass} />
+                    <input
+                      type="text"
+                      name="business_name"
+                      required
+                      value={form.business_name}
+                      onChange={handleChange}
+                      placeholder="Enter business name"
+                      className={inputClass}
+                    />
                   </div>
                   <div>
-                    <label className={labelClass}>Nature of Business</label>
-                    <input type="text" name="nature_of_business" value={form.nature_of_business} onChange={handleChange} placeholder="e.g. Sari-Sari Store / Retail" className={inputClass} />
+                    <label className={labelClass}>Nature of Business *</label>
+                    <input
+                      type="text"
+                      name="nature_of_business"
+                      required
+                      value={form.nature_of_business}
+                      onChange={handleChange}
+                      placeholder="e.g. Sari-Sari Store / Retail"
+                      className={inputClass}
+                    />
                   </div>
                   <div>
                     <label className={labelClass}>Business Owner *</label>
-                    <input type="text" name="owner_name" required value={form.owner_name} onChange={handleChange} placeholder="Full name of owner" className={inputClass} />
+                    <input
+                      type="text"
+                      name="owner_name"
+                      required
+                      value={form.owner_name}
+                      onChange={handleChange}
+                      placeholder="Full name of owner"
+                      className={inputClass}
+                    />
                   </div>
                   <div>
-                    <label className={labelClass}>Business Address</label>
-                    <input type="text" name="business_address" value={form.business_address} onChange={handleChange} placeholder={`Brgy. ${form.barangay}, Angat, Bulacan`} className={inputClass} />
+                    <label className={labelClass}>Business Address *</label>
+                    <input
+                      type="text"
+                      name="business_address"
+                      required
+                      value={form.business_address}
+                      onChange={handleChange}
+                      placeholder="e.g. Purok 2 / Sitio / St. No."
+                      className={inputClass}
+                    />
                   </div>
                 </div>
 
@@ -484,23 +541,56 @@ export default function App() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelClass}>OR Number</label>
-                      <input type="text" name="or_number" value={form.or_number} onChange={handleChange} placeholder="123456" className={inputClass} />
+                      <label className={labelClass}>OR Number *</label>
+                      <input
+                        type="text"
+                        name="or_number"
+                        required
+                        value={form.or_number}
+                        onChange={handleChange}
+                        placeholder="123456"
+                        className={inputClass}
+                      />
                     </div>
                     <div>
-                      <label className={labelClass}>OR Amount</label>
-                      <input type="number" step="0.01" name="amount_paid" value={form.amount_paid} onChange={handleChange} placeholder="50.00" className={inputClass} />
+                      <label className={labelClass}>OR Amount *</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        name="amount_paid"
+                        required
+                        value={form.amount_paid}
+                        onChange={handleChange}
+                        placeholder="50.00"
+                        className={inputClass}
+                      />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelClass}>CTC Number</label>
-                      <input type="text" name="ctc_number" value={form.ctc_number} onChange={handleChange} placeholder="123456" className={inputClass} />
+                      <label className={labelClass}>CTC Number *</label>
+                      <input
+                        type="text"
+                        name="ctc_number"
+                        required
+                        value={form.ctc_number}
+                        onChange={handleChange}
+                        placeholder="123456"
+                        className={inputClass}
+                      />
                     </div>
                     <div>
-                      <label className={labelClass}>Issued Date</label>
-                      <input type="date" name="issued_date" value={form.issued_date} onChange={handleChange} className={inputClass} />
+                      <label className={labelClass}>Issued Date *</label>
+                      <input
+                        type="date"
+                        name="issued_date"
+                        required
+                        value={form.issued_date}
+                        onChange={handleChange}
+                        className={inputClass}
+                      />
                     </div>
                   </div>
                 </div>
