@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Printer,
   RotateCcw,
@@ -12,6 +12,10 @@ import {
   Building2,
   Receipt,
   Calendar,
+  Search,
+  Pencil,
+  Copy,
+  X,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { BARANGAYS, PAPER_SIZES } from './config/barangays';
@@ -60,11 +64,14 @@ export default function App() {
       issued_by: getCaptainFromSource(INITIAL_FORM.barangay, initialOverrides),
     };
   });
+  const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState(null); // { type: 'success' | 'error', message: string }
   const [showLogs, setShowLogs] = useState(false);
   const [logs, setLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
+  const [filterBarangay, setFilterBarangay] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const previewContainerRef = useRef(null);
   const [previewScale, setPreviewScale] = useState(1);
@@ -134,7 +141,7 @@ export default function App() {
       .from('clearance_logs')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(20);
+      .limit(100);
 
     if (error) {
       setStatus({ type: 'error', message: `Failed to load logs: ${error.message}` });
@@ -143,6 +150,21 @@ export default function App() {
     }
     setLoadingLogs(false);
   };
+
+  const filteredLogs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return logs.filter((log) => {
+      const matchesBarangay =
+        filterBarangay === 'All' || log.barangay === filterBarangay;
+      const matchesSearch =
+        !q ||
+        (log.business_name || '').toLowerCase().includes(q) ||
+        (log.owner_name || '').toLowerCase().includes(q) ||
+        (log.control_no || '').toLowerCase().includes(q) ||
+        (log.or_number || '').toLowerCase().includes(q);
+      return matchesBarangay && matchesSearch;
+    });
+  }, [logs, filterBarangay, searchQuery]);
 
   const handleToggleLogs = () => {
     const next = !showLogs;
@@ -175,7 +197,18 @@ export default function App() {
       remarks: form.remarks.trim() || null,
     };
 
-    const { error } = await supabase.from('clearance_logs').insert([payload]);
+    let error;
+    if (editingId) {
+      const res = await supabase
+        .from('clearance_logs')
+        .update(payload)
+        .eq('id', editingId);
+      error = res.error;
+    } else {
+      const res = await supabase.from('clearance_logs').insert([payload]);
+      error = res.error;
+    }
+
     setSaving(false);
 
     if (error) {
@@ -183,7 +216,13 @@ export default function App() {
       return;
     }
 
-    setStatus({ type: 'success', message: 'Saved to clearance logs. Opening print dialog...' });
+    setStatus({
+      type: 'success',
+      message: editingId
+        ? 'Record updated successfully. Opening print dialog...'
+        : 'Saved to clearance logs. Opening print dialog...',
+    });
+    setEditingId(null);
     setTimeout(() => window.print(), 250);
   };
 
@@ -192,13 +231,19 @@ export default function App() {
       ...INITIAL_FORM,
       issued_by: getDefaultCaptain(INITIAL_FORM.barangay),
     });
+    setEditingId(null);
     setStatus(null);
   };
 
-  const handleLoadFromLog = (log) => {
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setStatus(null);
+  };
+
+  const loadRecordIntoForm = (log, asEdit = false) => {
     const barangay = log.barangay || 'Banaban';
     setForm({
-      control_no: log.control_no || '',
+      control_no: asEdit ? log.control_no || '' : '',
       barangay,
       business_name: log.business_name || '',
       owner_name: log.owner_name || '',
@@ -206,13 +251,18 @@ export default function App() {
       nature_of_business: log.nature_of_business || '',
       clearance_type: log.clearance_type || 'Renewal',
       paper_size: log.paper_size || 'A4',
-      or_number: log.or_number || '',
-      issued_date: log.issued_date || getToday(),
+      or_number: asEdit ? log.or_number || '' : '',
+      issued_date: asEdit ? log.issued_date || getToday() : getToday(),
       issued_by: log.issued_by || getDefaultCaptain(barangay),
       remarks: log.remarks || '',
     });
+    setEditingId(asEdit ? log.id : null);
     setShowLogs(false);
-    setStatus(null);
+    setStatus(
+      asEdit
+        ? { type: 'success', message: `Editing record for "${log.business_name}".` }
+        : { type: 'success', message: `Copied details from "${log.business_name}" as a new clearance.` }
+    );
   };
 
   const inputClass =
@@ -288,27 +338,57 @@ export default function App() {
 
       <main className="max-w-[1600px] mx-auto p-4 sm:p-6">
         {showLogs ? (
-          /* Recent Logs Panel */
+          /* Recent Logs Panel with Barangay Filter & Search */
           <div className="no-print print:hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
               <div>
                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <FileText className="w-4 h-4 text-slate-600" />
-                  Recent Printed Clearances
+                  Clearance Records
+                  <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                    {filteredLogs.length}
+                  </span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Showing the latest 20 clearance records saved in the database.
+                  Filter by barangay or search to edit, reprint, or duplicate a record.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={fetchLogs}
-                disabled={loadingLogs}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition cursor-pointer"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingLogs ? 'animate-spin' : ''}`} />
-                Refresh
-              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search business, owner, ctrl #..."
+                    className="pl-8 pr-3 py-1.5 w-52 sm:w-64 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                  />
+                </div>
+
+                <select
+                  value={filterBarangay}
+                  onChange={(e) => setFilterBarangay(e.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-slate-900 focus:outline-none"
+                >
+                  <option value="All">All Barangays</option>
+                  {BARANGAYS.map((b) => (
+                    <option key={b.id} value={b.name}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={fetchLogs}
+                  disabled={loadingLogs}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingLogs ? 'animate-spin' : ''}`} />
+                  Refresh
+                </button>
+              </div>
             </div>
 
             {loadingLogs ? (
@@ -316,12 +396,12 @@ export default function App() {
                 <Loader2 className="w-4 h-4 animate-spin text-slate-600" />
                 Loading clearance records...
               </div>
-            ) : logs.length === 0 ? (
+            ) : filteredLogs.length === 0 ? (
               <div className="p-12 text-center">
                 <FileText className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                <p className="text-sm font-medium text-slate-700">No clearance records yet</p>
+                <p className="text-sm font-medium text-slate-700">No matching clearance records</p>
                 <p className="text-xs text-slate-500 mt-1">
-                  Printed clearances will automatically appear here.
+                  Try changing the barangay filter or search keyword.
                 </p>
               </div>
             ) : (
@@ -336,11 +416,11 @@ export default function App() {
                       <th className="px-4 py-3">Owner / Proprietor</th>
                       <th className="px-4 py-3">Type</th>
                       <th className="px-4 py-3">Paper</th>
-                      <th className="px-5 py-3 text-right">Action</th>
+                      <th className="px-5 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {logs.map((log) => (
+                    {filteredLogs.map((log) => (
                       <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="px-5 py-3 whitespace-nowrap text-slate-600">
                           {log.issued_date}
@@ -364,13 +444,24 @@ export default function App() {
                           {log.paper_size}
                         </td>
                         <td className="px-5 py-3 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => handleLoadFromLog(log)}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition cursor-pointer"
-                          >
-                            Load
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => loadRecordIntoForm(log, true)}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => loadRecordIntoForm(log, false)}
+                              title="Duplicate as new clearance"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200 hover:text-slate-900 transition cursor-pointer"
+                            >
+                              <Copy className="w-3 h-3" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -390,7 +481,9 @@ export default function App() {
               {/* Form Header */}
               <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">Clearance Details</h2>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    {editingId ? 'Edit Clearance Record' : 'Clearance Details'}
+                  </h2>
                   <p className="text-[11px] text-slate-500 mt-0.5">
                     Fields marked with <span className="text-red-500 font-semibold">*</span> are required
                   </p>
@@ -406,6 +499,23 @@ export default function App() {
               </div>
 
               <div className="p-5 space-y-5">
+                {editingId && (
+                  <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
+                    <span className="font-medium flex items-center gap-1.5">
+                      <Pencil className="w-3.5 h-3.5 shrink-0" />
+                      Editing existing record
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCancelEdit}
+                      className="inline-flex items-center gap-0.5 font-semibold text-amber-900 hover:underline cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      Cancel
+                    </button>
+                  </div>
+                )}
+
                 {status && (
                   <div
                     className={`flex items-start gap-2.5 rounded-lg p-3 text-xs border ${
@@ -637,12 +747,14 @@ export default function App() {
                   {saving ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      Saving &amp; Preparing Print...
+                      {editingId ? 'Updating...' : 'Saving & Preparing Print...'}
                     </>
                   ) : (
                     <>
                       <Printer className="w-4 h-4" />
-                      Save &amp; Print ({form.paper_size})
+                      {editingId
+                        ? `Update & Print (${form.paper_size})`
+                        : `Save & Print (${form.paper_size})`}
                     </>
                   )}
                 </button>
