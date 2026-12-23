@@ -110,6 +110,12 @@ const INITIAL_FORM = {
 
 export default function App() {
   const [form, setForm] = useState(INITIAL_FORM);
+  const STATUS_STYLES = {
+  New: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Renewal: 'bg-blue-50 text-blue-700 border-blue-200',
+  Closure: 'bg-red-50 text-red-700 border-red-200',
+  Transfer: 'bg-amber-50 text-amber-700 border-amber-200',
+};
   const [editingId, setEditingId] = useState(null);
   const [lastSavedRecord, setLastSavedRecord] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -507,8 +513,9 @@ export default function App() {
       <main className="max-w-[1600px] mx-auto p-4 sm:p-6">
         {showLogs ? (
           /* Recent Logs */
-          <div className="no-print print:hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+            <div className="no-print print:hidden bg-white rounded-xl border border-slate-200 shadow-sm">
+            <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 rounded-t-xl">
+
               <div>
                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <FileText className="w-4 h-4 text-slate-600" />
@@ -531,29 +538,29 @@ export default function App() {
                   />
                 </div>
 
-                <select
-                  value={filterBarangay}
-                  onChange={(e) => setFilterBarangay(e.target.value)}
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-slate-900 focus:outline-none"
-                >
-                  <option value="All">All Barangays</option>
-                  {BARANGAYS.map((b) => (
-                    <option key={b.id} value={b.name}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
+                                <div className="w-36">
+                  <CustomSelect
+                    value={filterBarangay}
+                    onChange={setFilterBarangay}
+                    options={[
+                      { value: 'All', label: 'All Barangays' },
+                      ...BARANGAYS.map((b) => ({ value: b.name, label: b.name })),
+                    ]}
+                  />
+                </div>
 
-                <select
-                  value={filterPeriod}
-                  onChange={(e) => setFilterPeriod(e.target.value)}
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-slate-900 focus:outline-none"
-                >
-                  <option value="all">All Time</option>
-                  <option value="day">Today (Day)</option>
-                  <option value="week">This Week</option>
-                  <option value="month">This Month</option>
-                </select>
+                <div className="w-32">
+                  <CustomSelect
+                    value={filterPeriod}
+                    onChange={setFilterPeriod}
+                    options={[
+                      { value: 'all', label: 'All Time' },
+                      { value: 'day', label: 'Today (Day)' },
+                      { value: 'week', label: 'This Week' },
+                      { value: 'month', label: 'This Month' },
+                    ]}
+                  />
+                </div>
 
                 <button
                   type="button"
@@ -622,17 +629,38 @@ export default function App() {
                       <th className="px-5 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                                   <tbody className="divide-y divide-slate-100">
                     {filteredLogs.map((log) => (
-                      <tr key={log.id} className="hover:bg-slate-50/80">
-                        <td className="px-5 py-3 whitespace-nowrap">{log.issued_date}</td>
-                        <td className="px-4 py-3 whitespace-nowrap font-medium">{log.barangay}</td>
-                        <td className="px-4 py-3 font-semibold">{log.business_name}</td>
-                        <td className="px-4 py-3">{log.owner_name}</td>
-                        <td className="px-4 py-3">{log.clearance_type}</td>
-                        <td className="px-4 py-3 whitespace-nowrap font-mono">
+                      <tr key={log.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="px-5 py-3 whitespace-nowrap text-slate-500 tabular-nums">
+                          {log.issued_date}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 border border-slate-200/70">
+                            {log.barangay}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">
+                          {log.business_name}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">{log.owner_name}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                              STATUS_STYLES[log.clearance_type] ||
+                              'bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            {log.clearance_type === 'Renewal' ? 'Renew' : log.clearance_type}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap font-mono tabular-nums text-slate-700">
                           {log.or_number || '—'}
-                          {log.amount_paid != null ? ` (₱${Number(log.amount_paid).toFixed(2)})` : ''}
+                          {log.amount_paid != null && (
+                            <span className="ml-1.5 text-slate-500 font-sans">
+                              ₱{Number(log.amount_paid).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                            </span>
+                          )}
                         </td>
                         <td className="px-5 py-3 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
