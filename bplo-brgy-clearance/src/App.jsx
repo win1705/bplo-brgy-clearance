@@ -132,6 +132,7 @@ export default function App() {
   const [masterSearch, setMasterSearch] = useState('');
   const [masterResults, setMasterResults] = useState([]);
   const [searchingMaster, setSearchingMaster] = useState(false);
+  const [activeMasterIndex, setActiveMasterIndex] = useState(0);
 
   const previewContainerRef = useRef(null);
   const masterSearchRef = useRef(null);
@@ -191,6 +192,7 @@ export default function App() {
     if (q.length < 2) {
       setMasterResults([]);
       setSearchingMaster(false);
+      setActiveMasterIndex(0);
       return;
     }
 
@@ -204,8 +206,10 @@ export default function App() {
 
       if (!error) {
         setMasterResults(data || []);
+        setActiveMasterIndex(0);
       } else {
         setMasterResults([]);
+        setActiveMasterIndex(0);
       }
       setSearchingMaster(false);
     }, 300);
@@ -230,6 +234,7 @@ export default function App() {
     }));
     setMasterSearch('');
     setMasterResults([]);
+    setActiveMasterIndex(0);
     setStatus({
       type: 'success',
       message: `Auto-filled from masterlist: "${item.business_name}".`,
@@ -242,7 +247,7 @@ export default function App() {
     if (status) setStatus(null);
   };
 
-     const handleFormScroll = () => {
+  const handleFormScroll = () => {
     const formEl = formScrollRef.current;
     const previewEl = previewScrollRef.current;
     if (!formEl || !previewEl) return;
@@ -268,7 +273,6 @@ export default function App() {
       });
     }
   };
-
 
   const fetchLogs = async () => {
     setLoadingLogs(true);
@@ -473,6 +477,7 @@ export default function App() {
     setEditingId(null);
     setMasterSearch('');
     setMasterResults([]);
+    setActiveMasterIndex(0);
     setStatus(null);
   };
 
@@ -509,13 +514,13 @@ export default function App() {
   const labelClass = 'block text-xs font-semibold text-slate-700 mb-1';
 
   return (
-        <div className="min-h-screen lg:h-screen lg:flex lg:flex-col lg:overflow-hidden bg-slate-100/90 text-slate-900 print:h-auto print:overflow-visible print:block">
+    <div className="min-h-screen lg:h-screen lg:flex lg:flex-col lg:overflow-hidden bg-slate-100/90 text-slate-900 print:h-auto print:overflow-visible print:block">
       {/* Header */}
       <header className="no-print print:hidden sticky top-0 z-20 bg-white border-b border-slate-200 shadow-sm">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <img
-              src="/logos/angat-logo.png"
+              src="/logos/bplo-logo.png"
               alt="Bayan ng Angat"
               className="h-9 w-9 sm:h-10 sm:w-10 object-contain"
             />
@@ -553,7 +558,7 @@ export default function App() {
         </div>
       </header>
 
-        <main className="max-w-[1600px] w-full mx-auto p-4 sm:p-6 flex-1 min-h-0 flex flex-col print:block print:p-0">
+      <main className="max-w-[1600px] w-full mx-auto p-4 sm:p-6 flex-1 min-h-0 flex flex-col print:block print:p-0">
         {showLogs ? (
           /* Recent Logs */
           <div className="no-print print:hidden bg-white rounded-xl border border-slate-200 shadow-sm">
@@ -733,15 +738,13 @@ export default function App() {
           </div>
         ) : (
           /* Workspace */
-            <div className="flex flex-col lg:flex-row gap-6 items-stretch flex-1 min-h-0 print:block">
-              <form
+          <div className="flex flex-col lg:flex-row gap-6 items-stretch flex-1 min-h-0 print:block">
+            <form
               ref={formScrollRef}
               onScroll={handleFormScroll}
               onSubmit={handleSaveAndPrint}
               className="no-print print:hidden w-full lg:w-[340px] xl:w-[360px] shrink-0 lg:h-full lg:overflow-y-auto overscroll-contain scroll-smooth bg-white rounded-xl border border-slate-200 shadow-sm"
             >
-
-
               <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 rounded-t-xl flex items-center justify-between">
                 <h2 className="text-sm font-bold text-slate-900">
                   {editingId ? 'Edit Clearance Record' : 'Clearance Details'}
@@ -827,7 +830,22 @@ export default function App() {
                         if (e.key === 'Escape') {
                           setMasterSearch('');
                           setMasterResults([]);
+                          setActiveMasterIndex(0);
                           masterSearchRef.current?.blur();
+                        } else if (e.key === 'ArrowDown' && masterResults.length > 0) {
+                          e.preventDefault();
+                          setActiveMasterIndex((prev) =>
+                            prev < masterResults.length - 1 ? prev + 1 : 0
+                          );
+                        } else if (e.key === 'ArrowUp' && masterResults.length > 0) {
+                          e.preventDefault();
+                          setActiveMasterIndex((prev) =>
+                            prev > 0 ? prev - 1 : masterResults.length - 1
+                          );
+                        } else if (e.key === 'Enter' && masterResults.length > 0) {
+                          e.preventDefault();
+                          const chosen = masterResults[activeMasterIndex] || masterResults[0];
+                          if (chosen) applyMasterlistItem(chosen);
                         }
                       }}
                       placeholder="Search business or owner name..."
@@ -841,6 +859,7 @@ export default function App() {
                         onClick={() => {
                           setMasterSearch('');
                           setMasterResults([]);
+                          setActiveMasterIndex(0);
                           masterSearchRef.current?.focus();
                         }}
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
@@ -857,26 +876,38 @@ export default function App() {
 
                   {masterResults.length > 0 && (
                     <div className="absolute z-30 mt-1.5 w-full rounded-xl border border-slate-200 bg-white shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100 p-1">
-                      {masterResults.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => applyMasterlistItem(item)}
-                          className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 transition cursor-pointer group"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-semibold text-slate-900 truncate group-hover:text-slate-950">
-                              {item.business_name}
+                      {masterResults.map((item, idx) => {
+                        const isActive = idx === activeMasterIndex;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onMouseEnter={() => setActiveMasterIndex(idx)}
+                            onClick={() => applyMasterlistItem(item)}
+                            className={`w-full text-left px-3 py-2 rounded-lg transition cursor-pointer group ${
+                              isActive
+                                ? 'bg-slate-100 ring-1 ring-slate-300/70'
+                                : 'hover:bg-slate-100'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-slate-900 truncate">
+                                {item.business_name}
+                              </p>
+                              <span
+                                className={`shrink-0 text-[10px] font-medium text-slate-600 px-1.5 py-0.5 rounded border border-slate-200/70 ${
+                                  isActive ? 'bg-white' : 'bg-slate-100'
+                                }`}
+                              >
+                                {item.barangay}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                              {item.owner_name}
                             </p>
-                            <span className="shrink-0 text-[10px] font-medium text-slate-600 bg-slate-100 group-hover:bg-white px-1.5 py-0.5 rounded border border-slate-200/70">
-                              {item.barangay}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                            {item.owner_name}
-                          </p>
-                        </button>
-                      ))}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -1093,7 +1124,6 @@ export default function App() {
             </form>
 
             {/* Certificate Preview */}
-            
             <div
               ref={previewScrollRef}
               className="flex-1 w-full min-w-0 lg:h-full lg:overflow-y-auto overscroll-contain scroll-smooth rounded-xl print:h-auto print:overflow-visible"
@@ -1102,8 +1132,6 @@ export default function App() {
                 ref={previewContainerRef}
                 className="bg-slate-200/70 border border-slate-300/80 rounded-xl px-4 pt-2 pb-4 flex justify-center items-start print:bg-transparent print:border-0 print:p-0 print:overflow-visible print:block"
               >
-
-
                 <div
                   style={{
                     transform: `scale(${previewScale})`,
