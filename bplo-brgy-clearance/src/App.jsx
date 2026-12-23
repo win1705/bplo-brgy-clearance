@@ -24,6 +24,13 @@ import ClearanceCertificate from './components/ClearanceCertificate';
 
 const getToday = () => new Date().toISOString().split('T')[0];
 
+const STATUS_STYLES = {
+  New: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Renewal: 'bg-blue-50 text-blue-700 border-blue-200',
+  Closure: 'bg-red-50 text-red-700 border-red-200',
+  Transfer: 'bg-amber-50 text-amber-700 border-amber-200',
+};
+
 function CustomSelect({ value, onChange, options, placeholder = 'Select...' }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -110,12 +117,6 @@ const INITIAL_FORM = {
 
 export default function App() {
   const [form, setForm] = useState(INITIAL_FORM);
-  const STATUS_STYLES = {
-  New: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  Renewal: 'bg-blue-50 text-blue-700 border-blue-200',
-  Closure: 'bg-red-50 text-red-700 border-red-200',
-  Transfer: 'bg-amber-50 text-amber-700 border-amber-200',
-};
   const [editingId, setEditingId] = useState(null);
   const [lastSavedRecord, setLastSavedRecord] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -133,6 +134,9 @@ export default function App() {
   const [searchingMaster, setSearchingMaster] = useState(false);
 
   const previewContainerRef = useRef(null);
+  const masterSearchRef = useRef(null);
+  const formScrollRef = useRef(null);
+  const previewScrollRef = useRef(null);
   const [previewScale, setPreviewScale] = useState(1);
 
   const selectedPaper = PAPER_SIZES.find((p) => p.id === form.paper_size) || PAPER_SIZES[0];
@@ -148,6 +152,20 @@ export default function App() {
     }
     styleEl.textContent = `@media print { @page { size: ${selectedPaper.cssSize}; margin: 0; } }`;
   }, [selectedPaper.cssSize]);
+
+  // Press '/' to quickly focus Masterlist Search
+  useEffect(() => {
+    const handleSlash = (e) => {
+      if (showLogs) return;
+      const tag = document.activeElement?.tagName;
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        e.preventDefault();
+        masterSearchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleSlash);
+    return () => window.removeEventListener('keydown', handleSlash);
+  }, [showLogs]);
 
   // Auto-scale certificate preview so it fits cleanly on screen
   useEffect(() => {
@@ -224,6 +242,34 @@ export default function App() {
     if (status) setStatus(null);
   };
 
+     const handleFormScroll = () => {
+    const formEl = formScrollRef.current;
+    const previewEl = previewScrollRef.current;
+    if (!formEl || !previewEl) return;
+
+    const maxFormScroll = formEl.scrollHeight - formEl.clientHeight;
+    if (maxFormScroll <= 0) return;
+
+    const progress = formEl.scrollTop / maxFormScroll;
+
+    // Simula lang sumabay pag lagpas na ng ~30% pababa ng form
+    if (progress > 0.3) {
+      const adjusted = (progress - 0.3) / 0.7;
+      const maxPreviewScroll = previewEl.scrollHeight - previewEl.clientHeight;
+      previewEl.scrollTo({
+        top: adjusted * maxPreviewScroll,
+        behavior: 'smooth',
+      });
+    } else if (progress <= 0.05) {
+      // Pag binalik sa pinakataas ang form, ibalik din sa pinakataas ang preview
+      previewEl.scrollTo({
+        top: 0,
+        behavior: 'smooth',
+      });
+    }
+  };
+
+
   const fetchLogs = async () => {
     setLoadingLogs(true);
     const { data, error } = await supabase
@@ -246,7 +292,6 @@ export default function App() {
     const today = new Date(`${todayStr}T00:00:00`);
     const currentMonth = todayStr.slice(0, 7); // YYYY-MM
 
-    // Simula ng linggo (Monday)
     const dayOfWeek = today.getDay(); // 0 = Sun, 1 = Mon...
     const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
     const startOfWeek = new Date(today);
@@ -379,7 +424,7 @@ export default function App() {
       issued_date: form.issued_date,
     };
 
-        let error;
+    let error;
     let savedRow = null;
 
     if (editingId) {
@@ -421,7 +466,6 @@ export default function App() {
       window.print();
       setForm(INITIAL_FORM);
     }, 250);
-
   };
 
   const handleReset = () => {
@@ -462,11 +506,10 @@ export default function App() {
 
   const inputClass =
     'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 transition';
-    const selectClass = `${inputClass} appearance-none pr-8 cursor-pointer`;
-    const labelClass = 'block text-xs font-semibold text-slate-700 mb-1';
+  const labelClass = 'block text-xs font-semibold text-slate-700 mb-1';
 
   return (
-    <div className="min-h-screen bg-slate-100/90 text-slate-900">
+        <div className="min-h-screen lg:h-screen lg:flex lg:flex-col lg:overflow-hidden bg-slate-100/90 text-slate-900 print:h-auto print:overflow-visible print:block">
       {/* Header */}
       <header className="no-print print:hidden sticky top-0 z-20 bg-white border-b border-slate-200 shadow-sm">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -510,12 +553,11 @@ export default function App() {
         </div>
       </header>
 
-      <main className="max-w-[1600px] mx-auto p-4 sm:p-6">
+        <main className="max-w-[1600px] w-full mx-auto p-4 sm:p-6 flex-1 min-h-0 flex flex-col print:block print:p-0">
         {showLogs ? (
           /* Recent Logs */
-            <div className="no-print print:hidden bg-white rounded-xl border border-slate-200 shadow-sm">
+          <div className="no-print print:hidden bg-white rounded-xl border border-slate-200 shadow-sm">
             <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 rounded-t-xl">
-
               <div>
                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <FileText className="w-4 h-4 text-slate-600" />
@@ -538,7 +580,7 @@ export default function App() {
                   />
                 </div>
 
-                                <div className="w-36">
+                <div className="w-36">
                   <CustomSelect
                     value={filterBarangay}
                     onChange={setFilterBarangay}
@@ -629,7 +671,7 @@ export default function App() {
                       <th className="px-5 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                                   <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100">
                     {filteredLogs.map((log) => (
                       <tr key={log.id} className="hover:bg-slate-50 transition-colors">
                         <td className="px-5 py-3 whitespace-nowrap text-slate-500 tabular-nums">
@@ -691,16 +733,20 @@ export default function App() {
           </div>
         ) : (
           /* Workspace */
-          <div className="flex flex-col lg:flex-row gap-6 items-start">
-            <form
+            <div className="flex flex-col lg:flex-row gap-6 items-stretch flex-1 min-h-0 print:block">
+              <form
+              ref={formScrollRef}
+              onScroll={handleFormScroll}
               onSubmit={handleSaveAndPrint}
-              className="no-print print:hidden w-full lg:w-[340px] xl:w-[360px] shrink-0 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+              className="no-print print:hidden w-full lg:w-[340px] xl:w-[360px] shrink-0 lg:h-full lg:overflow-y-auto overscroll-contain scroll-smooth bg-white rounded-xl border border-slate-200 shadow-sm"
             >
-              <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+
+
+              <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 rounded-t-xl flex items-center justify-between">
                 <h2 className="text-sm font-bold text-slate-900">
                   {editingId ? 'Edit Clearance Record' : 'Clearance Details'}
                 </h2>
-                                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5">
                   {lastSavedRecord && !editingId && (
                     <button
                       type="button"
@@ -721,7 +767,6 @@ export default function App() {
                     Reset
                   </button>
                 </div>
-
               </div>
 
               <div className="p-5 space-y-5">
@@ -759,7 +804,7 @@ export default function App() {
                   </div>
                 )}
 
-                                {/* Quick Auto-Fill from Renewal Masterlist */}
+                {/* Quick Auto-Fill from Renewal Masterlist */}
                 <div className="relative">
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-semibold text-slate-700">
@@ -774,6 +819,7 @@ export default function App() {
                   <div className="relative">
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
+                      ref={masterSearchRef}
                       type="text"
                       value={masterSearch}
                       onChange={(e) => setMasterSearch(e.target.value)}
@@ -781,27 +827,31 @@ export default function App() {
                         if (e.key === 'Escape') {
                           setMasterSearch('');
                           setMasterResults([]);
+                          masterSearchRef.current?.blur();
                         }
                       }}
                       placeholder="Search business or owner name..."
-                      className={`${inputClass} pl-8 pr-8`}
+                      className={`${inputClass} pl-8 pr-10`}
                     />
                     {searchingMaster ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+                    ) : masterSearch ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMasterSearch('');
+                          setMasterResults([]);
+                          masterSearchRef.current?.focus();
+                        }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        title="Clear search"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     ) : (
-                      masterSearch && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMasterSearch('');
-                            setMasterResults([]);
-                          }}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                          title="Clear search"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )
+                      <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
+                        /
+                      </kbd>
                     )}
                   </div>
 
@@ -839,14 +889,13 @@ export default function App() {
                     )}
                 </div>
 
-
                 <div className="space-y-3">
                   <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-1.5">
                     <Building2 className="w-3.5 h-3.5" />
                     Barangay &amp; Status
                   </div>
 
-                                      <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className={labelClass}>Barangay *</label>
                       <CustomSelect
@@ -870,9 +919,9 @@ export default function App() {
                           { value: 'Closure', label: 'CLOSURE' },
                           { value: 'Transfer', label: 'TRANSFER' },
                         ]}
-                        />
-                      </div>
+                      />
                     </div>
+                  </div>
                 </div>
 
                 <div className="space-y-3">
@@ -942,15 +991,29 @@ export default function App() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className={labelClass}>OR Number *</label>
-                      <input
-                        type="text"
-                        name="or_number"
-                        required
-                        value={form.or_number}
-                        onChange={handleChange}
-                        placeholder="123456"
-                        className={inputClass}
-                      />
+                      <div className="relative">
+                        <input
+                          type="text"
+                          name="or_number"
+                          required
+                          value={form.or_number}
+                          onChange={handleChange}
+                          placeholder="123456"
+                          className={`${inputClass} pr-8`}
+                        />
+                        {form.or_number && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleChange({ target: { name: 'or_number', value: '' } })
+                            }
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                            title="Clear OR Number"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div>
                       <label className={labelClass}>OR Amount *</label>
@@ -971,15 +1034,29 @@ export default function App() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className={labelClass}>CTC Number *</label>
-                      <input
-                        type="text"
-                        name="ctc_number"
-                        required
-                        value={form.ctc_number}
-                        onChange={handleChange}
-                        placeholder="123456"
-                        className={inputClass}
-                      />
+                      <div className="relative">
+                        <input
+                          type="text"
+                          name="ctc_number"
+                          required
+                          value={form.ctc_number}
+                          onChange={handleChange}
+                          placeholder="123456"
+                          className={`${inputClass} pr-8`}
+                        />
+                        {form.ctc_number && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleChange({ target: { name: 'ctc_number', value: '' } })
+                            }
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                            title="Clear CTC Number"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div>
                       <label className={labelClass}>Issued Date *</label>
@@ -1016,11 +1093,17 @@ export default function App() {
             </form>
 
             {/* Certificate Preview */}
-            <div className="flex-1 w-full min-w-0">
+            
+            <div
+              ref={previewScrollRef}
+              className="flex-1 w-full min-w-0 lg:h-full lg:overflow-y-auto overscroll-contain scroll-smooth rounded-xl print:h-auto print:overflow-visible"
+            >
               <div
                 ref={previewContainerRef}
-                className="bg-slate-200/70 border border-slate-300/80 rounded-xl p-4 overflow-hidden flex justify-center print:bg-transparent print:border-0 print:p-0 print:overflow-visible print:block"
+                className="bg-slate-200/70 border border-slate-300/80 rounded-xl px-4 pt-2 pb-4 flex justify-center items-start print:bg-transparent print:border-0 print:p-0 print:overflow-visible print:block"
               >
+
+
                 <div
                   style={{
                     transform: `scale(${previewScale})`,
