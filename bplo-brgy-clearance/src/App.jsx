@@ -40,6 +40,7 @@ const INITIAL_FORM = {
 export default function App() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [editingId, setEditingId] = useState(null);
+  const [lastSavedRecord, setLastSavedRecord] = useState(null);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState(null);
   const [showLogs, setShowLogs] = useState(false);
@@ -301,13 +302,26 @@ export default function App() {
       issued_date: form.issued_date,
     };
 
-    let error;
+        let error;
+    let savedRow = null;
+
     if (editingId) {
-      const res = await supabase.from('clearance_logs').update(payload).eq('id', editingId);
+      const res = await supabase
+        .from('clearance_logs')
+        .update(payload)
+        .eq('id', editingId)
+        .select()
+        .single();
       error = res.error;
+      savedRow = res.data;
     } else {
-      const res = await supabase.from('clearance_logs').insert([payload]);
+      const res = await supabase
+        .from('clearance_logs')
+        .insert([payload])
+        .select()
+        .single();
       error = res.error;
+      savedRow = res.data;
     }
 
     setSaving(false);
@@ -317,6 +331,7 @@ export default function App() {
       return;
     }
 
+    if (savedRow) setLastSavedRecord(savedRow);
     setStatus({
       type: 'success',
       message: editingId
@@ -324,7 +339,12 @@ export default function App() {
         : 'Saved to clearance logs. Opening print dialog...',
     });
     setEditingId(null);
-    setTimeout(() => window.print(), 250);
+
+    setTimeout(() => {
+      window.print();
+      setForm(INITIAL_FORM);
+    }, 250);
+
   };
 
   const handleReset = () => {
@@ -580,14 +600,28 @@ export default function App() {
                 <h2 className="text-sm font-bold text-slate-900">
                   {editingId ? 'Edit Clearance Record' : 'Clearance Details'}
                 </h2>
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Reset
-                </button>
+                                <div className="flex items-center gap-1.5">
+                  {lastSavedRecord && !editingId && (
+                    <button
+                      type="button"
+                      onClick={() => loadRecordIntoForm(lastSavedRecord, true)}
+                      className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 cursor-pointer"
+                      title={`Edit last printed: ${lastSavedRecord.business_name}`}
+                    >
+                      <Pencil className="w-3 h-3" />
+                      Edit Last
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset
+                  </button>
+                </div>
+
               </div>
 
               <div className="p-5 space-y-5">
