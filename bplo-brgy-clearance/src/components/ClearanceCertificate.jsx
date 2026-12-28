@@ -146,21 +146,30 @@ export default function ClearanceCertificate({ data }) {
             )}
           </div>
 
-          <div className="space-y-0.5 font-serif text-[12.5px]">
-            <p>
-              <strong>OR Number:</strong> {data.or_number || '__________'}
-            </p>
-            <p>
-              <strong>OR Amount:</strong>{' '}
-              {data.amount_paid !== '' && data.amount_paid != null
-                ? `₱${Number(data.amount_paid).toFixed(2)}`
-                : '__________'}
-            </p>
+          <div
+          className="space-y-0.5 text-[12.5px] leading-snug"
+          style={{
+            fontFamily: '"Times New Roman", Times, serif',
+            fontVariantNumeric: 'lining-nums tabular-nums',
+          }}
+        >
+          <p>
+            <strong>OR Number:</strong> {data.or_number || '__________'}
+          </p>
+          <p>
+            <strong>OR Amount:</strong>{' '}
+            {data.amount_paid !== '' && data.amount_paid != null
+              ? `₱${Number(data.amount_paid).toLocaleString('en-PH', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`
+              : '__________'}
+          </p>
+          <p>
+            <strong>CTC Number:</strong> {data.ctc_number || '__________'}
+          </p>
+        </div>
 
-            <p>
-              <strong>CTC Number:</strong> {data.ctc_number || '__________'}
-            </p>
-          </div>
         </div>
       </div>
     </div>
