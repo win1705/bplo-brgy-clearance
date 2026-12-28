@@ -21,6 +21,9 @@ import {
 import { supabase } from './lib/supabase';
 import { BARANGAYS, PAPER_SIZES } from './config/barangays';
 import ClearanceCertificate from './components/ClearanceCertificate';
+import * as XLSX from 'xlsx';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 const getToday = () => new Date().toISOString().split('T')[0];
 
@@ -217,7 +220,6 @@ function CustomSelect({
     </div>
   );
 }
-
 
 const INITIAL_FORM = {
   barangay: 'Banaban',
@@ -450,62 +452,145 @@ export default function App() {
     if (next) fetchLogs();
   };
 
-  const exportToCSV = (rows, label) => {
+  // ==================== EXPORT HELPERS ====================
+  const formatExportRow = (log) => ({
+    'Owner Name': log.owner_name || '',
+    'Business Name': log.business_name || '',
+    'Nature of Business': log.nature_of_business || '',
+    'Clearance Type':
+      log.clearance_type === 'Renewal' ? 'Renew' : log.clearance_type || '',
+    'OR Number': log.or_number || '',
+    'Issued Date': log.issued_date || '',
+    'OR Amount':
+      log.amount_paid != null ? Number(log.amount_paid).toFixed(2) : '',
+  });
+
+  const sanitizeSheetName = (name) =>
+    String(name || 'Unknown')
+      .replace(/[\\/*?:[\]]/g, '')
+      .trim()
+      .slice(0, 31) || 'Sheet';
+
+  // Export Excel (.xlsx) - Per Barangay Sheet Tabs
+  const exportToExcel = (rows, label) => {
     if (!rows || rows.length === 0) {
       setStatus({ type: 'error', message: 'Walang records na ma-e-export.' });
       return;
     }
 
+    const wb = XLSX.utils.book_new();
+
+    const grouped = rows.reduce((acc, log) => {
+      const brgy = (log.barangay || 'Unknown').trim();
+      if (!acc[brgy]) acc[brgy] = [];
+      acc[brgy].push(log);
+      return acc;
+    }, {});
+
+    const brgyNames = Object.keys(grouped).sort((a, b) => a.localeCompare(b));
+
+    brgyNames.forEach((brgy) => {
+      const sheetData = grouped[brgy].map(formatExportRow);
+      const ws = XLSX.utils.json_to_sheet(sheetData);
+
+      ws['!cols'] = [
+        { wch: 24 }, // Owner Name
+        { wch: 28 }, // Business Name
+        { wch: 24 }, // Nature of Business
+        { wch: 15 }, // Clearance Type
+        { wch: 14 }, // OR Number
+        { wch: 13 }, // Issued Date
+        { wch: 14 }, // OR Amount
+      ];
+
+      XLSX.utils.book_append_sheet(wb, ws, sanitizeSheetName(brgy));
+    });
+
+    const dateTag = getToday();
+    XLSX.writeFile(wb, `BPLO_Clearance_Logs_${label}_${dateTag}.xlsx`);
+  };
+
+  // Export PDF (.pdf) - Grouped Per Barangay (Landscape A4)
+  const exportToPDF = (rows, label) => {
+    if (!rows || rows.length === 0) {
+      setStatus({ type: 'error', message: 'Walang records na ma-e-export.' });
+      return;
+    }
+
+    const doc = new jsPDF({
+      orientation: 'landscape',
+      unit: 'mm',
+      format: 'a4',
+    });
+
     const headers = [
-      'Issued Date',
-      'Barangay',
+      'Owner Name',
       'Business Name',
       'Nature of Business',
-      'Owner Name',
-      'Business Address',
       'Clearance Type',
       'OR Number',
+      'Issued Date',
       'OR Amount',
-      'CTC Number',
-      'Paper Size',
     ];
 
-    const escapeCSV = (val) => {
-      const str = val == null ? '' : String(val);
-      return `"${str.replace(/"/g, '""')}"`;
-    };
+    const grouped = rows.reduce((acc, log) => {
+      const brgy = (log.barangay || 'Unknown').trim();
+      if (!acc[brgy]) acc[brgy] = [];
+      acc[brgy].push(log);
+      return acc;
+    }, {});
 
-    const csvRows = [
-      headers.join(','),
-      ...rows.map((log) =>
-        [
-          log.issued_date,
-          log.barangay,
-          log.business_name,
-          log.nature_of_business,
-          log.owner_name,
-          log.business_address,
-          log.clearance_type,
-          log.or_number,
-          log.amount_paid != null ? Number(log.amount_paid).toFixed(2) : '',
-          log.ctc_number,
-          log.paper_size,
-        ]
-          .map(escapeCSV)
-          .join(',')
-      ),
-    ];
+    const brgyNames = Object.keys(grouped).sort((a, b) => a.localeCompare(b));
 
-    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
+    brgyNames.forEach((brgy, index) => {
+      if (index > 0) doc.addPage();
+
+      doc.setFontSize(13);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Municipality of Angat, Bulacan — BPLO', 14, 14);
+
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.text(
+        `Barangay Business Clearance Logs — Brgy. ${brgy} (${getToday()})`,
+        14,
+        20
+      );
+
+      const body = grouped[brgy].map((log) => [
+        log.owner_name || '',
+        log.business_name || '',
+        log.nature_of_business || '',
+        log.clearance_type === 'Renewal' ? 'Renew' : log.clearance_type || '',
+        log.or_number || '',
+        log.issued_date || '',
+        log.amount_paid != null
+          ? `PHP ${Number(log.amount_paid).toLocaleString('en-PH', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}`
+          : '',
+      ]);
+
+      autoTable(doc, {
+        head: [headers],
+        body,
+        startY: 25,
+        styles: { fontSize: 8.5, cellPadding: 2.5 },
+        headStyles: {
+          fillColor: [15, 23, 42],
+          textColor: 255,
+          fontStyle: 'bold',
+        },
+        columnStyles: {
+          6: { halign: 'right' },
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+      });
+    });
+
     const dateTag = getToday();
-    link.href = url;
-    link.setAttribute('download', `BPLO_Clearance_Logs_${label}_${dateTag}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    doc.save(`BPLO_Clearance_Logs_${label}_${dateTag}.pdf`);
   };
 
   const handleSaveAndPrint = async (e) => {
@@ -634,7 +719,6 @@ export default function App() {
   return (
     <div className="min-h-screen lg:h-screen lg:flex lg:flex-col lg:overflow-hidden bg-slate-100/90 text-slate-900 print:h-auto print:overflow-visible print:block">
       {/* Header */}
-            {/* Header */}
       <header className="no-print print:hidden w-full bg-white border-b border-slate-200 px-4 sm:px-6 py-3 shrink-0">
         <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-4">
           {/* LEFT: 3 Logos + Divider + Title */}
@@ -695,10 +779,6 @@ export default function App() {
           </button>
         </div>
       </header>
-
-
-
-
 
       <main className="max-w-[1600px] w-full mx-auto p-4 sm:p-6 flex-1 min-h-0 flex flex-col print:block print:p-0">
         {showLogs ? (
@@ -765,7 +845,9 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     const brgyTag =
-                      filterBarangay === 'All' ? 'AllBrgy' : filterBarangay.replace(/\s+/g, '_');
+                      filterBarangay === 'All'
+                        ? 'AllBrgy'
+                        : filterBarangay.replace(/\s+/g, '_');
                     const periodTag =
                       filterPeriod === 'day'
                         ? 'Today'
@@ -774,23 +856,47 @@ export default function App() {
                         : filterPeriod === 'month'
                         ? 'ThisMonth'
                         : 'AllTime';
-                    exportToCSV(filteredLogs, `${brgyTag}_${periodTag}`);
+                    exportToExcel(filteredLogs, `${brgyTag}_${periodTag}`);
                   }}
                   disabled={loadingLogs || filteredLogs.length === 0}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Export View
+                  Export Excel
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => exportToCSV(logs, 'ALL')}
+                  onClick={() => {
+                    const brgyTag =
+                      filterBarangay === 'All'
+                        ? 'AllBrgy'
+                        : filterBarangay.replace(/\s+/g, '_');
+                    const periodTag =
+                      filterPeriod === 'day'
+                        ? 'Today'
+                        : filterPeriod === 'week'
+                        ? 'ThisWeek'
+                        : filterPeriod === 'month'
+                        ? 'ThisMonth'
+                        : 'AllTime';
+                    exportToPDF(filteredLogs, `${brgyTag}_${periodTag}`);
+                  }}
+                  disabled={loadingLogs || filteredLogs.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Export PDF
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => exportToExcel(logs, 'ALL')}
                   disabled={loadingLogs || logs.length === 0}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Export All
+                  Export All (.xlsx)
                 </button>
               </div>
             </div>
@@ -1070,17 +1176,17 @@ export default function App() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                    <label className={labelClass}>Barangay *</label>
-                    <CustomSelect
-                      searchable
-                      placeholder="Type or select barangay..."
-                      value={form.barangay}
-                      onChange={(val) =>
-                        handleChange({ target: { name: 'barangay', value: val } })
-                      }
-                      options={BARANGAYS.map((b) => ({ value: b.name, label: b.name }))}
-                    />
-                  </div>
+                      <label className={labelClass}>Barangay *</label>
+                      <CustomSelect
+                        searchable
+                        placeholder="Type or select barangay..."
+                        value={form.barangay}
+                        onChange={(val) =>
+                          handleChange({ target: { name: 'barangay', value: val } })
+                        }
+                        options={BARANGAYS.map((b) => ({ value: b.name, label: b.name }))}
+                      />
+                    </div>
 
                     <div>
                       <label className={labelClass}>Business Status *</label>
