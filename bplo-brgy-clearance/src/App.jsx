@@ -634,47 +634,71 @@ export default function App() {
   return (
     <div className="min-h-screen lg:h-screen lg:flex lg:flex-col lg:overflow-hidden bg-slate-100/90 text-slate-900 print:h-auto print:overflow-visible print:block">
       {/* Header */}
-      <header className="no-print print:hidden sticky top-0 z-20 bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            {/* Header */}
+      <header className="no-print print:hidden w-full bg-white border-b border-slate-200 px-4 sm:px-6 py-3 shrink-0">
+        <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-4">
+          {/* LEFT: 3 Logos + Divider + Title */}
           <div className="flex items-center gap-3 min-w-0">
-            <img
-              src="/logos/bplo-logo.png"
-              alt="Bayan ng Angat"
-              className="h-9 w-9 sm:h-10 sm:w-10 object-contain"
-            />
-            <div className="leading-tight border-l border-slate-200 pl-3 truncate">
-              <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="flex items-center gap-2 shrink-0">
+              <img
+                src="/logos/angat-seal.png"
+                alt="Bayan ng Angat Official Seal"
+                className="w-9 h-9 sm:w-10 sm:h-10 object-contain"
+              />
+              <img
+                src="/logos/bplo-logo.png"
+                alt="BPLO Angat Logo"
+                className="w-9 h-9 sm:w-10 sm:h-10 object-contain"
+              />
+              <img
+                src="/logos/bagong-pilipinas.png"
+                alt="Bagong Pilipinas Logo"
+                className="w-9 h-9 sm:w-10 sm:h-10 object-contain"
+              />
+            </div>
+
+            {/* Vertical Divider */}
+            <div className="h-8 w-px bg-slate-200 shrink-0" />
+
+            {/* Title */}
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 truncate">
                 Municipality of Angat, Bulacan
               </p>
-              <h1 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight truncate">
                 BPLO Barangay Business Clearance
               </h1>
             </div>
           </div>
 
+          {/* RIGHT: Toggle between Back to Generator & Recent Logs */}
           <button
             type="button"
             onClick={handleToggleLogs}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium shadow-xs transition shrink-0 cursor-pointer ${
               showLogs
-                ? 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                ? 'bg-slate-900 hover:bg-slate-800 text-white'
+                : 'border border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
             }`}
           >
             {showLogs ? (
               <>
-                <ArrowLeft className="w-3.5 h-3.5" />
-                Back to Generator
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Generator</span>
               </>
             ) : (
               <>
-                <History className="w-3.5 h-3.5" />
-                Recent Logs
+                <History className="w-4 h-4 text-slate-500" />
+                <span>Recent Logs</span>
               </>
             )}
           </button>
         </div>
       </header>
+
+
+
+
 
       <main className="max-w-[1600px] w-full mx-auto p-4 sm:p-6 flex-1 min-h-0 flex flex-col print:block print:p-0">
         {showLogs ? (
