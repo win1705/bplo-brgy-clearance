@@ -31,9 +31,27 @@ const STATUS_STYLES = {
   Transfer: 'bg-amber-50 text-amber-700 border-amber-200',
 };
 
-function CustomSelect({ value, onChange, options, placeholder = 'Select...' }) {
+function CustomSelect({
+  value,
+  onChange,
+  options,
+  placeholder = 'Select...',
+  searchable = false,
+}) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
   const ref = useRef(null);
+  const inputRef = useRef(null);
+
+  const selected = options.find((o) => o.value === value);
+
+  // Sync input text sa selected value kapag sarado yung dropdown
+  useEffect(() => {
+    if (!open) {
+      setQuery(selected ? selected.label : '');
+    }
+  }, [value, open, selected]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -50,56 +68,156 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...' }) {
     };
   }, []);
 
-  const selected = options.find((o) => o.value === value);
+  const filteredOptions = searchable
+    ? options.filter((opt) =>
+        opt.label.toLowerCase().includes(query.trim().toLowerCase())
+      )
+    : options;
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query, open]);
+
+  const handleSelect = (val) => {
+    onChange(val);
+    setOpen(false);
+    inputRef.current?.blur();
+  };
+
+  const handleKeyDown = (e) => {
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'Enter') {
+        setOpen(true);
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((prev) =>
+        filteredOptions.length > 0 ? (prev + 1) % filteredOptions.length : 0
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((prev) =>
+        filteredOptions.length > 0
+          ? (prev - 1 + filteredOptions.length) % filteredOptions.length
+          : 0
+      );
+    } else if (e.key === 'Enter' && filteredOptions[activeIndex]) {
+      e.preventDefault();
+      handleSelect(filteredOptions[activeIndex].value);
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+    }
+  };
 
   return (
     <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        className={`w-full flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-sm text-left transition cursor-pointer ${
-          open
-            ? 'border-slate-900 ring-2 ring-slate-900/10'
-            : 'border-slate-300 hover:border-slate-400'
-        }`}
-      >
-        <span className={`truncate ${selected ? 'text-slate-900' : 'text-slate-400'}`}>
-          {selected ? selected.label : placeholder}
-        </span>
-        <ChevronDown
-          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${
-            open ? 'rotate-180 text-slate-700' : ''
+      {searchable ? (
+        <div
+          className={`w-full flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-sm transition ${
+            open
+              ? 'border-slate-900 ring-2 ring-slate-900/10'
+              : 'border-slate-300 hover:border-slate-400'
           }`}
-        />
-      </button>
+        >
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            placeholder={placeholder}
+            onFocus={() => {
+              setOpen(true);
+              setQuery('');
+            }}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
+            }}
+            onKeyDown={handleKeyDown}
+            className="w-full bg-transparent text-slate-900 placeholder:text-slate-400 focus:outline-none truncate"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (open) {
+                setOpen(false);
+              } else {
+                setOpen(true);
+                setQuery('');
+                inputRef.current?.focus();
+              }
+            }}
+            className="text-slate-400 hover:text-slate-700 shrink-0 cursor-pointer"
+            tabIndex={-1}
+          >
+            <ChevronDown
+              className={`w-4 h-4 transition-transform duration-150 ${
+                open ? 'rotate-180 text-slate-700' : ''
+              }`}
+            />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          className={`w-full flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-sm text-left transition cursor-pointer ${
+            open
+              ? 'border-slate-900 ring-2 ring-slate-900/10'
+              : 'border-slate-300 hover:border-slate-400'
+          }`}
+        >
+          <span className={`truncate ${selected ? 'text-slate-900' : 'text-slate-400'}`}>
+            {selected ? selected.label : placeholder}
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${
+              open ? 'rotate-180 text-slate-700' : ''
+            }`}
+          />
+        </button>
+      )}
 
       {open && (
         <div className="absolute z-40 mt-1.5 w-full rounded-xl border border-slate-200 bg-white shadow-xl p-1 max-h-56 overflow-y-auto">
-          {options.map((opt) => {
-            const isSelected = opt.value === value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => {
-                  onChange(opt.value);
-                  setOpen(false);
-                }}
-                className={`w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-xs text-left transition cursor-pointer ${
-                  isSelected
-                    ? 'bg-slate-900 text-white font-semibold'
-                    : 'text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <span className="truncate">{opt.label}</span>
-              </button>
-            );
-          })}
+          {filteredOptions.length > 0 ? (
+            filteredOptions.map((opt, idx) => {
+              const isSelected = opt.value === value;
+              const isActive = searchable && idx === activeIndex;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onMouseEnter={() => searchable && setActiveIndex(idx)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    handleSelect(opt.value);
+                  }}
+                  className={`w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-xs text-left transition cursor-pointer ${
+                    isSelected
+                      ? 'bg-slate-900 text-white font-semibold'
+                      : isActive
+                      ? 'bg-slate-100 text-slate-900 font-medium'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                </button>
+              );
+            })
+          ) : (
+            <div className="px-2.5 py-2 text-xs text-slate-400">
+              No barangay found
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 }
+
 
 const INITIAL_FORM = {
   barangay: 'Banaban',
@@ -928,15 +1046,18 @@ export default function App() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelClass}>Barangay *</label>
-                      <CustomSelect
-                        value={form.barangay}
-                        onChange={(val) =>
-                          handleChange({ target: { name: 'barangay', value: val } })
-                        }
-                        options={BARANGAYS.map((b) => ({ value: b.name, label: b.name }))}
-                      />
-                    </div>
+                    <label className={labelClass}>Barangay *</label>
+                    <CustomSelect
+                      searchable
+                      placeholder="Type or select barangay..."
+                      value={form.barangay}
+                      onChange={(val) =>
+                        handleChange({ target: { name: 'barangay', value: val } })
+                      }
+                      options={BARANGAYS.map((b) => ({ value: b.name, label: b.name }))}
+                    />
+                  </div>
+
                     <div>
                       <label className={labelClass}>Business Status *</label>
                       <CustomSelect
