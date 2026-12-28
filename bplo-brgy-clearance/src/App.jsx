@@ -803,8 +803,9 @@ export default function App() {
       <main className="max-w-[1600px] w-full mx-auto p-4 sm:p-6 flex-1 min-h-0 flex flex-col print:block print:p-0">
         {showLogs ? (
           /* Recent Logs */
-          <div className="no-print print:hidden bg-white rounded-xl border border-slate-200 shadow-sm">
-            <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 rounded-t-xl">
+                    /* Recent Logs */
+          <div className="no-print print:hidden bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col flex-1 min-h-0 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 rounded-t-xl shrink-0">
               <div>
                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <FileText className="w-4 h-4 text-slate-600" />
@@ -931,9 +932,9 @@ export default function App() {
                 No matching clearance records.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+                <div className="flex-1 overflow-auto min-h-0">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider border-b border-slate-200">
+                  <thead className="sticky top-0 z-10 bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider border-b border-slate-200 shadow-xs">
                     <tr>
                       <th className="px-5 py-3">Date</th>
                       <th className="px-4 py-3">Barangay</th>
