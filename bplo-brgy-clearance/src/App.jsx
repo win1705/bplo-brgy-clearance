@@ -34,6 +34,23 @@ const STATUS_STYLES = {
   Transfer: 'bg-amber-50 text-amber-700 border-amber-200',
 };
 
+const normalizeBarangay = (name) => {
+  if (!name) return '';
+  return String(name)
+    .toLowerCase()
+    .trim()
+    .replace(/\bsta\.?\s*/g, 'santa ')
+    .replace(/\bsto\.?\s*/g, 'santo ')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
+
+const getCanonicalBarangayName = (rawName) => {
+  const norm = normalizeBarangay(rawName);
+  const found = BARANGAYS.find((b) => normalizeBarangay(b.name) === norm);
+  return found ? found.name : (rawName || 'Unknown').trim();
+};
+
 function CustomSelect({
   value,
   onChange,
@@ -345,7 +362,7 @@ export default function App() {
 
     setForm((prev) => ({
       ...prev,
-      barangay: item.barangay || prev.barangay,
+      barangay: getCanonicalBarangayName(item.barangay || prev.barangay),
       business_name: item.business_name || '',
       nature_of_business: item.nature_of_business || '',
       owner_name: item.owner_name || '',
@@ -423,7 +440,9 @@ export default function App() {
     const startOfWeekStr = startOfWeek.toISOString().split('T')[0];
 
     return logs.filter((log) => {
-      const matchesBarangay = filterBarangay === 'All' || log.barangay === filterBarangay;
+      const matchesBarangay =
+        filterBarangay === 'All' ||
+        normalizeBarangay(log.barangay) === normalizeBarangay(filterBarangay);
 
       const dateVal = log.issued_date || '';
       let matchesPeriod = true;
@@ -481,7 +500,7 @@ export default function App() {
     const wb = XLSX.utils.book_new();
 
     const grouped = rows.reduce((acc, log) => {
-      const brgy = (log.barangay || 'Unknown').trim();
+      const brgy = getCanonicalBarangayName(log.barangay);
       if (!acc[brgy]) acc[brgy] = [];
       acc[brgy].push(log);
       return acc;
@@ -534,7 +553,7 @@ export default function App() {
     ];
 
     const grouped = rows.reduce((acc, log) => {
-      const brgy = (log.barangay || 'Unknown').trim();
+      const brgy = getCanonicalBarangayName(log.barangay);
       if (!acc[brgy]) acc[brgy] = [];
       acc[brgy].push(log);
       return acc;
@@ -613,12 +632,13 @@ export default function App() {
     setSaving(true);
     setStatus(null);
 
+    const canonicalBrgy = getCanonicalBarangayName(form.barangay);
     const fullAddress = form.business_address.trim()
-      ? `${form.business_address.trim()}, Brgy. ${form.barangay}, Angat, Bulacan`
-      : `Brgy. ${form.barangay}, Angat, Bulacan`;
+      ? `${form.business_address.trim()}, Brgy. ${canonicalBrgy}, Angat, Bulacan`
+      : `Brgy. ${canonicalBrgy}, Angat, Bulacan`;
 
     const payload = {
-      barangay: form.barangay,
+      barangay: canonicalBrgy,
       business_name: form.business_name.trim(),
       owner_name: form.owner_name.trim(),
       business_address: fullAddress,
@@ -691,7 +711,7 @@ export default function App() {
     );
 
     setForm({
-      barangay: log.barangay || 'Banaban',
+      barangay: getCanonicalBarangayName(log.barangay || 'Banaban'),
       business_name: log.business_name || '',
       owner_name: log.owner_name || '',
       business_address: rawAddress,
