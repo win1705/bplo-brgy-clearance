@@ -17,6 +17,7 @@ import {
   X,
   Download,
   ChevronDown,
+  Trash2,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { BARANGAYS, PAPER_SIZES } from './config/barangays';
@@ -264,6 +265,8 @@ export default function App() {
   const [filterBarangay, setFilterBarangay] = useState('All');
   const [filterPeriod, setFilterPeriod] = useState('all'); // 'all' | 'day' | 'week' | 'month'
   const [searchQuery, setSearchQuery] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Masterlist Auto-Fill States
   const [masterSearch, setMasterSearch] = useState('');
@@ -425,6 +428,37 @@ export default function App() {
       setLogs(data || []);
     }
     setLoadingLogs(false);
+  };
+
+  const confirmDeleteLog = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+
+    const { error } = await supabase
+      .from('clearance_logs')
+      .delete()
+      .eq('id', deleteTarget.id);
+
+    setDeleting(false);
+
+    if (error) {
+      setStatus({ type: 'error', message: `Failed to delete record: ${error.message}` });
+      setDeleteTarget(null);
+      return;
+    }
+
+    // Tanggalin agad sa UI list
+    setLogs((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+
+    // Kung naka-edit o naka-save as lastSavedRecord yung dinelete, i-clear din
+    if (editingId === deleteTarget.id) setEditingId(null);
+    if (lastSavedRecord?.id === deleteTarget.id) setLastSavedRecord(null);
+
+    setStatus({
+      type: 'success',
+      message: `Deleted record for "${deleteTarget.business_name}".`,
+    });
+    setDeleteTarget(null);
   };
 
   const filteredLogs = useMemo(() => {
@@ -803,7 +837,6 @@ export default function App() {
       <main className="max-w-[1600px] w-full mx-auto p-4 sm:p-6 flex-1 min-h-0 flex flex-col print:block print:p-0">
         {showLogs ? (
           /* Recent Logs */
-                    /* Recent Logs */
           <div className="no-print print:hidden bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col flex-1 min-h-0 overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 rounded-t-xl shrink-0">
               <div>
@@ -932,7 +965,7 @@ export default function App() {
                 No matching clearance records.
               </div>
             ) : (
-                <div className="flex-1 overflow-auto min-h-0">
+              <div className="flex-1 overflow-auto min-h-0">
                 <table className="w-full text-left text-xs">
                   <thead className="sticky top-0 z-10 bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider border-b border-slate-200 shadow-xs">
                     <tr>
@@ -995,6 +1028,14 @@ export default function App() {
                               title="Duplicate"
                             >
                               <Copy className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(log)}
+                              className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-600 hover:bg-red-600 hover:text-white hover:border-red-600 transition cursor-pointer"
+                              title="Delete record"
+                            >
+                              <Trash2 className="w-3 h-3" />
                             </button>
                           </div>
                         </td>
@@ -1419,6 +1460,81 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="no-print print:hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+          onClick={() => !deleting && setDeleteTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5">
+              <div className="flex items-start gap-3.5">
+                <div className="shrink-0 w-10 h-10 rounded-full bg-red-50 border border-red-100 flex items-center justify-center">
+                  <Trash2 className="w-5 h-5 text-red-600" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Delete clearance record?
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Permanenteng mabubura ang record na ito sa database. Hindi na ito maibabalik.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-xs space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-slate-900 truncate">
+                    {deleteTarget.business_name}
+                  </span>
+                  <span className="shrink-0 rounded bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                    {deleteTarget.barangay}
+                  </span>
+                </div>
+                <p className="text-slate-600 truncate">
+                  Owner: {deleteTarget.owner_name || '—'}
+                </p>
+                <p className="text-slate-500 font-mono text-[11px]">
+                  OR #: {deleteTarget.or_number || '—'} · Date: {deleteTarget.issued_date || '—'}
+                </p>
+              </div>
+            </div>
+
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={confirmDeleteLog}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-700 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
+              >
+                {deleting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Yes, Delete
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
